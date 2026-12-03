@@ -33,6 +33,12 @@ export const dashboardNav = [
         description: "Local and global events that may affect medicine demand.",
       },
       {
+        title: "Recent News",
+        href: "/dashboard/medicine-impact/news",
+        icon: "badge-alert",
+        description: "Analysed news that may affect Sri Lankan pharmaceutical supply or demand, newest first.",
+      },
+      {
         title: "Articles / Sources",
         href: "/dashboard/medicine-impact/articles",
         icon: "file-text",
@@ -269,14 +275,7 @@ export const dashboardNav = [
         icon: "bell",
         roles: PHARMACY_ROLES,
         description: "Low stock, reorder, near-expiry and expired stock.",
-      },
-      {
-        title: "Research",
-        href: "/dashboard/pharmacy/research",
-        icon: "chart-column-increasing",
-        roles: PHARMACY_ROLES,
-        description: "Actual vs estimated demand, stockouts, expiry, turnover and recommendation acceptance.",
-      },
+      },
       {
         title: "Settings",
         href: "/dashboard/pharmacy/settings",
