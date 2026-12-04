@@ -18,18 +18,14 @@
 // 400 when no reading in the request is valid
 
 const express = require("express");
-const { supabase, previousReading, insertReadings, recordObservedAlerts } = require("../store");
-const { evaluateRisk } = require("../risk/service");
+const { supabase, previousReading, insertReadings } = require("../store");
+const { INGEST_SELECT, afterReadingsStored } = require("../ingest");
 const { HttpError, unwrap } = require("../errors");
 const { authenticateDevice } = require("../device-auth");
 const { parseIngestBody, checkReading } = require("../validation");
 const { timeWindowError, qualityFlags } = require("../quality");
 
 const router = express.Router();
-
-const INGEST_SELECT =
-  "shipment_id, device_id, temp_min_c, temp_max_c, humidity_min_pct, humidity_max_pct, reading_interval_seconds, " +
-  "is_test, monitoring_status, trip_status, started_at, ended_at, shipment:shipments!inner(shipment_number, received_at)";
 
 // The monitored shipment this device reports for: the one named in the request
 // (an active or ended assignment, for buffered readings), else its active one.
@@ -113,27 +109,10 @@ router.post("/", authenticateDevice, async (req, res) => {
   const { error: touchError } = await supabase.from("cold_chain_devices").update({ last_seen_at: iso(now) }).eq("id", device.id);
   if (touchError) console.error(`[cold-chain] could not update last_seen_at: ${touchError.message}`);
 
-  // The readings are stored; an alert failure must not make the device resend them.
-  let alerts = null;
-  if (inserted.length) {
-    try {
-      alerts = await recordObservedAlerts(monitor, valid.filter((r) => insertedAt.has(r.recordedAt)), now);
-    } catch (error) {
-      console.error(`[cold-chain] alert evaluation failed for ${monitor.shipment_id}: ${error.message}`);
-    }
-  }
-  // Predicted risk with the new readings (trips in transit only).
-  let risk = null;
-  if (inserted.length && monitor.trip_status === "in_transit") {
-    try {
-      const prediction = await evaluateRisk(monitor.shipment_id, { now });
-      if (prediction) {
-        risk = { riskLevel: prediction.riskLevel, riskProbability: prediction.riskProbability, riskType: prediction.riskType, isPrototype: prediction.isPrototype };
-      }
-    } catch (error) {
-      console.error(`[cold-chain] risk evaluation failed for ${monitor.shipment_id}: ${error.message}`);
-    }
-  }
+  // Observed alerts, then the predicted risk (trips in transit), for the new readings.
+  const { alerts, risk } = inserted.length
+    ? await afterReadingsStored(monitor, valid.filter((r) => insertedAt.has(r.recordedAt)), now)
+    : { alerts: null, risk: null };
 
   res.status(inserted.length ? 201 : 200).json({
     shipmentId: monitor.shipment_id,
