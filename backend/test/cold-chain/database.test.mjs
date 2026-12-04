@@ -474,3 +474,105 @@ describe("Component 4 integration", () => {
     assert.ok((await one("select count(*)::int c from cold_chain_readings where shipment_id = $1", [shipCol])).c > 0);
   });
 });
+
+describe("direct ESP32 upload (cold_chain_ingest_readings)", () => {
+  const KEY = "ccd_test-direct-upload-key";
+  let device, delivered, live;
+  const ingest = (readings, { code = "ESP32-DIRECT", key = KEY } = {}) =>
+    one("select cold_chain_ingest_readings($1, $2, $3::jsonb) as r", [code, key, JSON.stringify(readings)]).then((row) => row.r);
+  const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString();
+
+  before(async () => {
+    device = await one(
+      "insert into cold_chain_devices (device_code, key_hash) values ('ESP32-DIRECT', encode(sha256(convert_to($1, 'UTF8')), 'hex')) returning *",
+      [KEY]
+    );
+    const trip = (shipmentId, sql) =>
+      one(
+        `insert into cold_chain_shipments
+           (shipment_id, pharmacy_id, device_id, storage_condition, temp_min_c, temp_max_c, started_at, ${sql.columns})
+         values ($1, (select pharmacy_id from shipments where id = $1), $2, 'refrigerated', 2, 8, now() - interval '3 days', ${sql.values})
+         returning *`,
+        [shipmentId, device.id]
+      );
+    // Two trips of the same device: one delivered yesterday, one running since 12 h ago.
+    delivered = await trip((await dispatchOrder(COL, colStaff, "Salbutamol", 1)).id, {
+      columns: "trip_status, trip_started_at, delivered_at, monitoring_status, ended_at",
+      values: "'delivered', now() - interval '2 days', now() - interval '1 day', 'ended', now() - interval '1 day'",
+    });
+    live = await trip((await dispatchOrder(COL, colStaff, "Salbutamol", 1)).id, {
+      columns: "trip_status, trip_started_at",
+      values: "'in_transit', now() - interval '12 hours'",
+    });
+  });
+
+  test("a wrong key, an unknown or a deactivated device is refused", async () => {
+    await rejects(ingest([{ recorded_at: hoursAgo(1), temperature: 5 }], { key: "ccd_wrong" }), /Invalid device credentials/);
+    await rejects(ingest([{ recorded_at: hoursAgo(1), temperature: 5 }], { code: "ESP32-NOPE" }), /Invalid device credentials/);
+    await db.query("update cold_chain_devices set is_active = false where id = $1", [device.id]);
+    await rejects(ingest([{ recorded_at: hoursAgo(1), temperature: 5 }]), /deactivated/);
+    await db.query("update cold_chain_devices set is_active = true where id = $1", [device.id]);
+    await rejects(ingest([]), /non-empty array/);
+  });
+
+  test("readings are filed under the trip that used the device at their recorded time", async () => {
+    const result = await ingest([
+      { device_id: "ESP32-DIRECT", recorded_at: hoursAgo(1), temperature: 5.2, humidity: 58.5, lat: 6.9271, lng: 79.8612, speed_kmh: 35.5 },
+      { device_id: "ESP32-DIRECT", recorded_at: hoursAgo(36), temperature: 4.8, humidity: null, lat: null, lng: null, speed_kmh: null },
+      { recorded_at: Math.floor(Date.now() / 1000) - 7200, temperatureC: 6.1 },
+    ]);
+    assert.equal(result.accepted, 3);
+    assert.deepEqual(result.rejected, []);
+    const filed = await all(
+      "select shipment_id, source, temperature_c::float t, latitude, speed_kmh::float s, processed_at, pharmacy_id from cold_chain_readings where device_id = $1 order by recorded_at",
+      [device.id]
+    );
+    assert.deepEqual(filed.map((r) => [r.shipment_id, r.t]), [[delivered.shipment_id, 4.8], [live.shipment_id, 6.1], [live.shipment_id, 5.2]]);
+    assert.ok(filed.every((r) => r.processed_at === null && r.source === "device" && r.pharmacy_id), "pending for the backend");
+    assert.equal(filed[2].s, 35.5);
+    assert.ok((await one("select last_seen_at from cold_chain_devices where id = $1", [device.id])).last_seen_at);
+  });
+
+  test("bad readings are rejected one by one, never filed under a finished trip; resends are duplicates", async () => {
+    const resent = hoursAgo(3);
+    const result = await ingest([
+      { recorded_at: hoursAgo(18), temperature: 5 }, // between the delivery and the next trip
+      { recorded_at: new Date(Date.now() + 3600_000).toISOString(), temperature: 5 },
+      { recorded_at: "2026-12-03 10:00", temperature: 5 },
+      { recorded_at: hoursAgo(2), temperature: 120 },
+      { recorded_at: hoursAgo(2), lat: 6.9 },
+      { recorded_at: hoursAgo(2), lat: 0, lng: 0 },
+      { recorded_at: hoursAgo(2), temperature: "5" },
+      { recorded_at: hoursAgo(2) },
+      { device_id: "ESP32-OTHER", recorded_at: hoursAgo(2), temperature: 5 },
+      { recorded_at: resent, temperature: 5.5 },
+    ]);
+    assert.equal(result.accepted, 1);
+    assert.deepEqual(result.rejected.map((r) => r.index), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    assert.match(result.rejected[0].error, /no trip of this device was in progress/);
+    assert.match(result.rejected[3].error, /between -60 and 85/);
+    const again = await ingest([{ recorded_at: resent, temperature: 5.5 }]);
+    assert.equal(again.accepted, 0);
+    assert.equal(again.duplicates.length, 1);
+  });
+
+  test("the publishable (anon) key can call the function but cannot write to the table", async () => {
+    await db.exec("set role anon");
+    try {
+      const result = await ingest([{ recorded_at: hoursAgo(4), temperature: 5 }]);
+      assert.equal(result.accepted, 1);
+      await rejects(
+        db.query("insert into cold_chain_readings (shipment_id, pharmacy_id, source, recorded_at, temperature_c) values ($1, $2, 'device', now(), 5)", [live.shipment_id, COL]),
+        /permission denied|row-level security/
+      );
+      await rejects(db.query("select cold_chain_reading_number('{}'::jsonb, array['x'], 0, 1)"), /permission denied/);
+    } finally {
+      await db.exec("reset role");
+    }
+  });
+
+  test("readings stored through the backend API are processed at once", async () => {
+    const row = await addReading(shipCol, { at: "now() - interval '5 minutes'" });
+    assert.ok(row.processed_at);
+  });
+});

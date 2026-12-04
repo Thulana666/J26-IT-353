@@ -38,6 +38,9 @@ coldChainRouter.use(errorHandler);
 
 const riskIntervalMinutes = Number(process.env.COLD_CHAIN_RISK_INTERVAL_MINUTES ?? 5);
 if (riskIntervalMinutes > 0) require("./risk/scheduler").start(riskIntervalMinutes);
+// Readings that ESP32 loggers upload straight to Supabase (cold_chain_ingest_readings).
+const ingestIntervalSeconds = Number(process.env.COLD_CHAIN_INGEST_INTERVAL_SECONDS ?? 60);
+if (ingestIntervalSeconds > 0) require("./ingest").startIngestProcessor(ingestIntervalSeconds);
 
 // [router, errorHandler] for app.use(path, ...), like the other modules.
 module.exports = { coldChainRouter: [coldChainRouter, errorHandler] };
