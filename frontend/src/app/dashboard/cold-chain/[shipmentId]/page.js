@@ -28,6 +28,8 @@ import { MapBadge, TestDataBadge, ToneBadge } from "@/components/cold-chain/badg
 import { ConditionChart, RouteChart } from "@/components/cold-chain/charts";
 import { MapPreview, mapLinks } from "@/components/cold-chain/map-preview";
 import { ReadingsTable } from "@/components/cold-chain/readings-table";
+import { RouteMap } from "@/components/cold-chain/route-map";
+import { TripReport } from "@/components/cold-chain/trip-report";
 import { RiskCard } from "@/components/cold-chain/risk-card";
 import { AutoRefresh } from "@/components/cold-chain/auto-refresh";
 import { TripPanel } from "@/components/cold-chain/trip-panel";
@@ -42,8 +44,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export const metadata = { title: "Cold-chain shipment | PharmaTwin" };
 
-// Readings drawn in the charts: 12 hours at one reading a minute.
+// Readings drawn in the charts of a live trip: 12 hours at one reading a minute.
 const CHART_READINGS = 720;
+// A delivered trip is shown whole (the API's maximum: 83 hours at one a minute).
+const FULL_TRIP_READINGS = 5000;
 const TABLE_READINGS = 15;
 // GPS fixes the map preview is framed on (the last hour at one reading a minute).
 const MAP_TRACK_FIXES = 60;
@@ -120,14 +124,18 @@ export default async function ColdChainShipmentPage({ params }) {
   // Admins and warehouse staff run the trip workflow (the backend enforces it too).
   const canManage = profile?.status === "active" && ["admin", "warehouse_staff"].includes(profile.role);
   const allocating = canManage && ["ready_for_dispatch", "allocated"].includes(shipment.trip.status);
+  const finished = shipment.trip.status === "delivered";
+  const started = finished || shipment.trip.status === "in_transit";
 
-  const [[readingsData, readingsError], [alertsData, alertsError], [riskData, riskError], [allocation, allocationError], [issuesData, issuesError]] = await Promise.all([
-    safe(coldChainApi(`/shipments/${shipmentId}/readings`, { query: { limit: CHART_READINGS } })),
+  const [[readingsData, readingsError], [alertsData, alertsError], [riskData, riskError], [allocation, allocationError], [issuesData, issuesError], [reportData, reportError]] = await Promise.all([
+    safe(coldChainApi(`/shipments/${shipmentId}/readings`, { query: { limit: finished ? FULL_TRIP_READINGS : CHART_READINGS } })),
     safe(coldChainApi(`/shipments/${shipmentId}/alerts`, { query: { limit: 50 } })),
     safe(coldChainApi(`/shipments/${shipmentId}/risk`)),
     allocating ? safe(loadAllocationOptions(shipment)) : Promise.resolve([null, null]),
     safe(coldChainApi(`/shipments/${shipmentId}/issues`)),
+    started ? safe(coldChainApi(`/shipments/${shipmentId}/report`)) : Promise.resolve([null, null]),
   ]);
+  const route = reportData?.report?.route ?? [];
 
   const s = shipment;
   const predictedArrival = riskData?.prediction?.factors?.delivery_delay?.details?.estimatedArrival ?? null;
@@ -286,6 +294,12 @@ export default async function ColdChainShipmentPage({ params }) {
         <RiskCard prediction={riskData?.prediction ?? null} error={riskError} />
       </div>
 
+      {reportError ? (
+        <LoadError title="Trip report could not be loaded" message={reportError} />
+      ) : (
+        reportData && <TripReport report={reportData.report} limits={s.limits} truncated={reportData.truncated} />
+      )}
+
       {readingsError ? (
         <LoadError title="Readings could not be loaded" message={readingsError} />
       ) : (
@@ -360,7 +374,9 @@ export default async function ColdChainShipmentPage({ params }) {
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
-                {latestFix ? (
+                {route.length >= 2 ? (
+                  <RouteMap route={route} finished={finished} />
+                ) : latestFix ? (
                   <>
                     <MapPreview latest={latestFix} track={recentTrack} height={200} />
                     <div>
@@ -419,11 +435,15 @@ export default async function ColdChainShipmentPage({ params }) {
       {!readingsError && readings.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Recent readings</CardTitle>
-            <CardDescription>The {Math.min(TABLE_READINGS, readings.length)} newest readings (table view of the charts).</CardDescription>
+            <CardTitle>{finished ? "All readings" : "Recent readings"}</CardTitle>
+            <CardDescription>
+              {finished
+                ? `Every reading of the trip, newest first, by sensor time (${readings.length}${readingsData.truncated ? ", older readings not shown" : ""}).`
+                : `The ${Math.min(TABLE_READINGS, readings.length)} newest readings (table view of the charts).`}
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <ReadingsTable readings={readings.slice(-TABLE_READINGS).reverse()} limits={s.limits} />
+          <CardContent className={finished ? "max-h-[32rem] overflow-y-auto" : undefined}>
+            <ReadingsTable readings={(finished ? readings : readings.slice(-TABLE_READINGS)).slice().reverse()} limits={s.limits} />
           </CardContent>
         </Card>
       )}
