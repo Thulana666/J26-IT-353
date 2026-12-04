@@ -42,7 +42,7 @@ export default async function ShipmentHistoryPage() {
                 <TableRow>
                   <TableHead>Shipment</TableHead>
                   <TableHead>Pharmacy</TableHead>
-                  <TableHead>Driver · truck</TableHead>
+                  <TableHead>Driver · truck · sensor</TableHead>
                   <TableHead>Trip</TableHead>
                   <TableHead>Temperature</TableHead>
                   <TableHead>Humidity</TableHead>
@@ -64,11 +64,13 @@ export default async function ShipmentHistoryPage() {
                       </TableCell>
                       <TableCell className="max-w-48 align-top whitespace-normal">
                         <div className="text-sm">{s.destination?.name ?? "—"}</div>
+                        <div className="text-xs text-muted-foreground">from {s.origin?.name ?? "—"}</div>
                         <MapBadge map={SHIPMENT_STATUS} value={s.delivery.status} />
                       </TableCell>
                       <TableCell className="align-top">
                         <div className="text-sm">{s.driver?.fullName ?? "—"}</div>
                         <div className="font-mono text-xs text-muted-foreground">{s.truck?.registrationNumber ?? "—"}</div>
+                        <div className="font-mono text-xs text-muted-foreground">sensor {s.device?.deviceCode ?? "—"}</div>
                       </TableCell>
                       <TableCell className="align-top text-xs">
                         <div>Start {s.trip.startedAt ? formatDateTime(s.trip.startedAt) : "—"}</div>
