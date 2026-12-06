@@ -308,8 +308,8 @@ export default async function ColdChainShipmentPage({ params }) {
             <CardHeader>
               <CardTitle>Temperature</CardTitle>
               <CardDescription>
-                {viewNote} Shaded: safe range for this shipment ({rangeLabel(s.limits.tempMinC, s.limits.tempMaxC, "°C")}). Gaps in the line are
-                periods without readings.
+                {viewNote} Shaded: safe range for this shipment ({rangeLabel(s.limits.tempMinC, s.limits.tempMaxC, "°C")}); the line turns red outside
+                it. Gaps in the line are periods without readings. Hovering shows the temperature and humidity at the same moment.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -322,6 +322,7 @@ export default async function ColdChainShipmentPage({ params }) {
                   min={s.limits.tempMinC}
                   max={s.limits.tempMaxC}
                   intervalSeconds={s.readingIntervalSeconds}
+                  syncId="cold-chain-conditions"
                 />
               ) : (
                 <EmptyState title="No temperature readings yet" />
@@ -333,7 +334,9 @@ export default async function ColdChainShipmentPage({ params }) {
             <Card>
               <CardHeader>
                 <CardTitle>Humidity</CardTitle>
-                <CardDescription>Shaded: configured range ({rangeLabel(s.limits.humidityMinPct, s.limits.humidityMaxPct, "%RH")}).</CardDescription>
+                <CardDescription>
+                  Shaded: configured range ({rangeLabel(s.limits.humidityMinPct, s.limits.humidityMaxPct, "%RH")}); the line turns red outside it.
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 {points.some((p) => p.humidityPct !== null) ? (
@@ -346,6 +349,9 @@ export default async function ColdChainShipmentPage({ params }) {
                     max={s.limits.humidityMaxPct}
                     intervalSeconds={s.readingIntervalSeconds}
                     height={220}
+                    physicalRange={[0, 100]}
+                    bandLabel="Configured range"
+                    syncId="cold-chain-conditions"
                   />
                 ) : (
                   <EmptyState title="No humidity readings yet" />
