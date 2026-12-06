@@ -576,3 +576,53 @@ describe("direct ESP32 upload (cold_chain_ingest_readings)", () => {
     assert.ok(row.processed_at);
   });
 });
+
+describe("driver and truck are freed however a trip ends", () => {
+  let n = 0;
+  const statusOf = async (table, id) => (await one(`select status from ${table} where id = $1`, [id])).status;
+  async function liveTrip({ started = true } = {}) {
+    n += 1;
+    const shipment = (await dispatchOrder(COL, colStaff, "Salbutamol", 1)).id;
+    await monitor(shipment, null, { trip: "ready_for_dispatch" });
+    const driver = await one(
+      "insert into cold_chain_drivers (full_name, phone, licence_number, licence_expiry) values ($1, '+94 77 123 4567', $2, '2030-01-01') returning *",
+      [`Fleet Driver ${n}`, `FLEET-D${n}`]
+    );
+    const sensor = await addDevice(`ESP32-FLEET-${n}`);
+    const truck = await one(
+      "insert into cold_chain_trucks (registration_number, truck_type, is_refrigerated, min_temp_c, max_temp_c, device_id) values ($1, 'refrigerated_truck', true, -20, 20, $2) returning *",
+      [`FLEET-T${n}`, sensor.id]
+    );
+    await one("select * from cold_chain_allocate_trip($1, $2, $3, null, $4)", [shipment, driver.id, truck.id, whStaff]);
+    if (started) await one("select * from cold_chain_start_trip($1, $2)", [shipment, whStaff]);
+    return { shipment, driver, truck };
+  }
+
+  test("a trip marked delivered by editing the row frees its driver and truck", async () => {
+    const { shipment, driver, truck } = await liveTrip();
+    assert.deepEqual([await statusOf("cold_chain_drivers", driver.id), await statusOf("cold_chain_trucks", truck.id)], ["on_trip", "in_use"]);
+    await db.query(
+      "update cold_chain_shipments set trip_status = 'delivered', delivered_at = now(), monitoring_status = 'ended', ended_at = now() where shipment_id = $1",
+      [shipment]
+    );
+    assert.deepEqual([await statusOf("cold_chain_drivers", driver.id), await statusOf("cold_chain_trucks", truck.id)], ["available", "available"]);
+  });
+
+  test("deleting an allocated trip frees them; a deactivated driver stays inactive", async () => {
+    const { shipment, driver, truck } = await liveTrip({ started: false });
+    await db.query("update cold_chain_drivers set status = 'inactive' where id = $1", [driver.id]);
+    await db.query("delete from cold_chain_shipments where shipment_id = $1", [shipment]);
+    assert.deepEqual([await statusOf("cold_chain_drivers", driver.id), await statusOf("cold_chain_trucks", truck.id)], ["inactive", "available"]);
+  });
+
+  test("starting a trip keeps them busy; the migration repairs ones already left busy", async () => {
+    const { driver, truck } = await liveTrip();
+    assert.deepEqual([await statusOf("cold_chain_drivers", driver.id), await statusOf("cold_chain_trucks", truck.id)], ["on_trip", "in_use"]);
+    const stale = await one(
+      "insert into cold_chain_drivers (full_name, phone, licence_number, licence_expiry, status) values ('Stale Driver', '+94 77 123 4567', 'STALE-1', '2030-01-01', 'on_trip') returning *"
+    );
+    await db.exec(fs.readFileSync(path.join(ROOT, "supabase/migrations/20261206000000_cold_chain_release_fleet.sql"), "utf8"));
+    assert.equal(await statusOf("cold_chain_drivers", stale.id), "available");
+    assert.deepEqual([await statusOf("cold_chain_drivers", driver.id), await statusOf("cold_chain_trucks", truck.id)], ["on_trip", "in_use"], "a live trip keeps them");
+  });
+});

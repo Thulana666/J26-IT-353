@@ -154,6 +154,8 @@ function toTrip(row) {
     allocatedAt: row.allocated_at ?? null,
     startedAt: row.trip_started_at ?? null,
     deliveredAt: row.delivered_at ?? null,
+    // False when the row was marked delivered outside the app (no account recorded).
+    deliveryRecorded: row.delivered_at ? Boolean(row.delivered_by) : null,
     durationMinutes: started !== null && delivered !== null ? Math.round((delivered - started) / 60_000) : null,
     deliveryNotes: row.delivery_notes ?? null,
     final: row.delivered_at
