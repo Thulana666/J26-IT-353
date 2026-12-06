@@ -25,7 +25,7 @@ import { MapPinIcon } from "@/components/icons/map-pin";
 import { RefreshCWIcon } from "@/components/icons/refresh-cw";
 import { AlertsList } from "@/components/cold-chain/alerts-list";
 import { MapBadge, TestDataBadge, ToneBadge } from "@/components/cold-chain/badges";
-import { ConditionChart, RouteChart } from "@/components/cold-chain/charts";
+import { ConditionsPanel, RouteChart } from "@/components/cold-chain/charts";
 import { MapPreview, mapLinks } from "@/components/cold-chain/map-preview";
 import { ReadingsTable } from "@/components/cold-chain/readings-table";
 import { RouteMap } from "@/components/cold-chain/route-map";
@@ -306,96 +306,57 @@ export default async function ColdChainShipmentPage({ params }) {
         <>
           <Card>
             <CardHeader>
-              <CardTitle>Temperature</CardTitle>
+              <CardTitle>Temperature and humidity</CardTitle>
               <CardDescription>
-                {viewNote} Shaded: safe range for this shipment ({rangeLabel(s.limits.tempMinC, s.limits.tempMaxC, "°C")}); the line turns red outside
-                it. Gaps in the line are periods without readings. Hovering shows the temperature and humidity at the same moment.
+                {viewNote} The line turns red outside the shipment&apos;s limits (shaded). Gaps in the line are periods without readings. Hovering shows
+                both readings at the same moment.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {points.some((p) => p.temperatureC !== null) ? (
-                <ConditionChart
-                  points={points}
-                  field="temperatureC"
-                  name="Temperature"
-                  unit="°C"
-                  min={s.limits.tempMinC}
-                  max={s.limits.tempMaxC}
-                  intervalSeconds={s.readingIntervalSeconds}
-                  syncId="cold-chain-conditions"
-                />
+              {points.some((p) => p.temperatureC !== null || p.humidityPct !== null) ? (
+                <ConditionsPanel points={points} limits={s.limits} intervalSeconds={s.readingIntervalSeconds} />
               ) : (
-                <EmptyState title="No temperature readings yet" />
+                <EmptyState title="No temperature or humidity readings yet" />
               )}
             </CardContent>
           </Card>
 
-          <div className="grid items-start gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Humidity</CardTitle>
-                <CardDescription>
-                  Shaded: configured range ({rangeLabel(s.limits.humidityMinPct, s.limits.humidityMaxPct, "%RH")}); the line turns red outside it.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {points.some((p) => p.humidityPct !== null) ? (
-                  <ConditionChart
-                    points={points}
-                    field="humidityPct"
-                    name="Humidity"
-                    unit="%RH"
-                    min={s.limits.humidityMinPct}
-                    max={s.limits.humidityMaxPct}
-                    intervalSeconds={s.readingIntervalSeconds}
-                    height={220}
-                    physicalRange={[0, 100]}
-                    bandLabel="Configured range"
-                    syncId="cold-chain-conditions"
-                  />
-                ) : (
-                  <EmptyState title="No humidity readings yet" />
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Location</CardTitle>
-                <CardDescription>
-                  {latestFix ? (
-                    <>
-                      Latest received position {formatCoordinate(latestFix.latitude)}, {formatCoordinate(latestFix.longitude)} at {formatTime(latestFix.recordedAt)} · Open in{" "}
-                      <a href={links.google} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-4 hover:underline">
-                        Google Maps ↗
-                      </a>{" "}
-                      or{" "}
-                      <a href={links.openStreetMap} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-4 hover:underline">
-                        OpenStreetMap ↗
-                      </a>
-                    </>
-                  ) : (
-                    "No GPS fix in the readings shown."
-                  )}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
-                {route.length >= 2 ? (
-                  <RouteMap route={route} finished={finished} />
-                ) : latestFix ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Location</CardTitle>
+              <CardDescription>
+                {latestFix ? (
                   <>
-                    <MapPreview latest={latestFix} track={recentTrack} height={200} />
-                    <div>
-                      <p className="mb-1 text-xs text-muted-foreground">Recorded track (not to scale)</p>
-                      <RouteChart points={points} height={180} />
-                    </div>
+                    Latest received position {formatCoordinate(latestFix.latitude)}, {formatCoordinate(latestFix.longitude)} at {formatTime(latestFix.recordedAt)} · Open in{" "}
+                    <a href={links.google} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-4 hover:underline">
+                      Google Maps ↗
+                    </a>{" "}
+                    or{" "}
+                    <a href={links.openStreetMap} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-4 hover:underline">
+                      OpenStreetMap ↗
+                    </a>
                   </>
                 ) : (
-                  <EmptyState title="No GPS fix yet" />
+                  "No GPS fix in the readings shown."
                 )}
-              </CardContent>
-            </Card>
-          </div>
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {route.length >= 2 ? (
+                <RouteMap route={route} finished={finished} height={340} />
+              ) : latestFix ? (
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <MapPreview latest={latestFix} track={recentTrack} height={220} />
+                  <div>
+                    <p className="mb-1 text-xs text-muted-foreground">Recorded track (not to scale)</p>
+                    <RouteChart points={points} height={200} />
+                  </div>
+                </div>
+              ) : (
+                <EmptyState title="No GPS fix yet" />
+              )}
+            </CardContent>
+          </Card>
         </>
       )}
 
