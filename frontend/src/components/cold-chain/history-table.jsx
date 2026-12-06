@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { Droplet, Thermometer } from "lucide-react";
+import { Droplet, Pill, Thermometer } from "lucide-react";
 import { TIME_ZONE, formatDuration, formatPercent, rangeLabel } from "@/lib/cold-chain/format";
 import { LevelBadge } from "@/components/dashboard/status-badges";
 import { MapBadge, TestDataBadge } from "@/components/cold-chain/badges";
@@ -47,7 +47,7 @@ function Route({ origin, destination }) {
         <span className="my-0.5 w-px flex-1 bg-border" />
         <span className="size-2 rounded-full bg-foreground" />
       </div>
-      <div className="flex min-w-0 flex-col gap-1" style={{ maxWidth: "10rem" }}>
+      <div className="flex min-w-0 flex-col gap-1" style={{ maxWidth: "9.5rem" }}>
         <span className="truncate text-xs text-muted-foreground" title={origin ?? undefined}>
           {origin ?? "Unknown origin"}
         </span>
@@ -55,6 +55,27 @@ function Route({ origin, destination }) {
           {destination ?? "Unknown pharmacy"}
         </span>
       </div>
+    </div>
+  );
+}
+
+// The strength's spaces are non-breaking, so "500 mg" never splits across lines.
+const medicineLabel = (item) => [item.medicineName ?? "Unknown medicine", item.strength?.replace(/ /g, "\u00a0")].filter(Boolean).join(" ");
+
+// The medicines carried: the first one, "+N more" for the rest, and every
+// item with its batch and packs on hover.
+function Medicines({ items }) {
+  if (items.length === 0) return null;
+  const details = items
+    .map((item) => `${medicineLabel(item)} · batch ${item.batchNumber ?? "—"} · ${item.quantityShipped} pack${item.quantityShipped === 1 ? "" : "s"}`)
+    .join("\n");
+  return (
+    <div className="mt-1 flex items-start gap-1 text-xs" title={details}>
+      <Pill className="mt-0.5 size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="line-clamp-2 whitespace-normal" style={{ maxWidth: "7.5rem" }}>
+        {medicineLabel(items[0])}
+        {items.length > 1 && <span className="text-muted-foreground"> +{items.length - 1} more</span>}
+      </span>
     </div>
   );
 }
@@ -168,6 +189,7 @@ export function HistoryTable({ shipments }) {
                     {s.shipmentNumber}
                   </Link>
                   <div className="text-xs text-muted-foreground">{s.orderNumber ?? "No order"}</div>
+                  <Medicines items={s.items ?? []} />
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     <MapBadge map={RECEIPT_STATUS} value={s.delivery.status} title="Pharmacy receipt of the warehouse shipment (Component 4)" />
                     {s.isTest && <TestDataBadge />}
