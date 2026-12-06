@@ -1,28 +1,51 @@
-import Link from "next/link";
-import { setTruckStatusAction } from "@/app/dashboard/cold-chain/actions";
 import { coldChainApi } from "@/lib/cold-chain/api";
-import { TRIP_STATUS, TRUCK_STATUS, TRUCK_TYPES, rangeLabel } from "@/lib/cold-chain/format";
 import { getViewer, safe } from "@/lib/warehouse/page-data";
-import { MapBadge, ToneBadge } from "@/components/cold-chain/badges";
+import { FleetSection, StatRow, TRUCK_FORM_NOTE, TruckCard } from "@/components/cold-chain/fleet-cards";
 import { TruckForm } from "@/components/cold-chain/fleet-forms";
+import { FormSheet } from "@/components/cold-chain/form-sheet";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { InlineAction } from "@/components/pharmacy/forms";
-import { EmptyState, LoadError } from "@/components/pharmacy/ui";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { StatCard } from "@/components/dashboard/stat-card";
+import { ActivityIcon } from "@/components/icons/activity";
+import { CircleCheckIcon } from "@/components/icons/circle-check";
+import { MapPinIcon } from "@/components/icons/map-pin";
+import { ShieldCheckIcon } from "@/components/icons/shield-check";
+import { LoadError } from "@/components/pharmacy/ui";
 
 export const metadata = { title: "Trucks | PharmaTwin" };
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function TruckStats({ trucks }) {
+  const count = (test) => trucks.filter(test).length;
+  const total = trucks.length;
+  const assigned = count((t) => t.status === "assigned");
+  const inUse = count((t) => t.status === "in_use");
+  const refrigerated = count((t) => t.isRefrigerated);
+  const withSensor = count((t) => t.device);
+  return (
+    <StatRow>
+      <StatCard
+        label="Available"
+        value={count((t) => t.status === "available")}
+        hint={`of ${plural(total, "truck")} · ${count((t) => t.status === "inactive")} inactive`}
+        icon={CircleCheckIcon}
+      />
+      <StatCard label="On a trip" value={assigned + inUse} hint={`${assigned} assigned · ${inUse} in use`} icon={MapPinIcon} />
+      <StatCard label="Refrigerated" value={refrigerated} hint={`${total - refrigerated} without a cooling unit`} icon={ShieldCheckIcon} />
+      <StatCard label="Sensor installed" value={withSensor} hint={`${plural(total - withSensor, "truck")} without a sensor`} icon={ActivityIcon} />
+    </StatRow>
+  );
+}
 
 export default async function TrucksPage() {
   const { profile } = await getViewer();
   const canManage = profile?.status === "active" && ["admin", "warehouse_staff"].includes(profile.role);
-  const header = (
-    <PageHeader title="Trucks" description="Trucks for cold-chain trips: refrigeration range, installed sensor and availability." mock={false} />
-  );
+  const title = "Trucks";
+  const description = "Trucks for cold-chain trips: refrigeration range, installed sensor and availability.";
   if (!canManage) {
     return (
       <>
-        {header}
+        <PageHeader title={title} description={description} mock={false} />
         <LoadError title="Not available for your role" message="Only admins and warehouse staff manage trucks." />
       </>
     );
@@ -36,99 +59,24 @@ export default async function TrucksPage() {
 
   return (
     <>
-      {header}
-      <Card>
-        <CardHeader>
-          <CardTitle>Add truck</CardTitle>
-          <CardDescription>
-            Temperature-controlled shipments can only be allocated to refrigerated trucks whose range covers their limits.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <PageHeader title={title} description={description} mock={false}>
+        <FormSheet label="Add truck" icon="plus" variant="default" size="default" title="Add truck" description={TRUCK_FORM_NOTE}>
           <TruckForm devices={devicesFor(null)} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Trucks</CardTitle>
-          <CardDescription>Assigned and in-use statuses follow the trip workflow; deactivate trucks that are out of service.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {error ? (
-            <LoadError title="Trucks could not be loaded" message={error} />
-          ) : trucks.length === 0 ? (
-            <EmptyState title="No trucks yet" />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Truck</TableHead>
-                  <TableHead>Refrigeration</TableHead>
-                  <TableHead>Sensor</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Current trip</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {trucks.map((truck) => (
-                  <TableRow key={truck.id}>
-                    <TableCell className="align-top">
-                      <div className="font-mono font-medium">{truck.registrationNumber}</div>
-                      <div className="text-xs text-muted-foreground">{TRUCK_TYPES[truck.truckType] ?? truck.truckType}</div>
-                    </TableCell>
-                    <TableCell className="align-top">
-                      {truck.isRefrigerated ? (
-                        <ToneBadge tone="blue">{rangeLabel(truck.minTempC, truck.maxTempC, "°C")}</ToneBadge>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Not refrigerated</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="align-top">
-                      {truck.device ? <span className="font-mono text-xs">{truck.device.deviceCode}</span> : <span className="text-xs text-muted-foreground">None</span>}
-                    </TableCell>
-                    <TableCell className="align-top">
-                      <MapBadge map={TRUCK_STATUS} value={truck.status} />
-                    </TableCell>
-                    <TableCell className="align-top">
-                      {truck.activeTrip ? (
-                        <>
-                          <Link href={`/dashboard/cold-chain/${truck.activeTrip.shipmentId}`} className="font-medium underline-offset-4 hover:underline">
-                            {truck.activeTrip.shipmentNumber}
-                          </Link>
-                          <div>
-                            <MapBadge map={TRIP_STATUS} value={truck.activeTrip.tripStatus} />
-                          </div>
-                        </>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="min-w-72 align-top whitespace-normal">
-                      <div className="flex flex-col items-start gap-2">
-                        {(truck.status === "available" || truck.status === "inactive") && (
-                          <InlineAction
-                            action={setTruckStatusAction}
-                            fields={{ truckId: truck.id, active: String(truck.status === "inactive") }}
-                            label={truck.status === "inactive" ? "Activate" : "Deactivate"}
-                          />
-                        )}
-                        <details className="w-full">
-                          <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Edit</summary>
-                          <div className="mt-2">
-                            <TruckForm truck={truck} devices={devicesFor(truck.id)} />
-                          </div>
-                        </details>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+        </FormSheet>
+      </PageHeader>
+      {!error && trucks.length > 0 && <TruckStats trucks={trucks} />}
+      <FleetSection
+        title="Fleet"
+        description="Assigned and in-use statuses follow the trip workflow; deactivate trucks that are out of service."
+        count={trucks.length}
+        error={error}
+        errorTitle="Trucks could not be loaded"
+        emptyTitle="No trucks yet"
+      >
+        {trucks.map((truck) => (
+          <TruckCard key={truck.id} truck={truck} devices={devicesFor(truck.id)} />
+        ))}
+      </FleetSection>
     </>
   );
 }
