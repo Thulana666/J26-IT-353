@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "collect:articles": "node scripts/collect-articles.js",
+    "process:articles": "node scripts/process-articles.js",
+    "backfill:countries": "node scripts/backfill-article-countries.js",
+    "train:pharmacy-model": "node scripts/train-pharmacy-model.js",
+    "test": "node --test"
   },
   "keywords": [
     "pharmatwin",
@@ -23,9 +27,14 @@
     "@supabase/supabase-js": "^2.117.2",
     "cors": "^2.8.6",
     "dotenv": "^18.0.5",
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "qrcode": "^1.5.4",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "@electric-sql/pglite": "^0.3.16",
+    "embedded-postgres": "^17.5.0-beta.15",
+    "nodemon": "^3.1.14",
+    "pg": "^8.23.1"
   }
 }
