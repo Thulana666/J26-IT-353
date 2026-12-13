@@ -1,10 +1,15 @@
-const PHARMACY_ROLES = ["admin", "pharmacy_staff"];
-// Cold-chain shipments are warehouse -> pharmacy deliveries: both sides see them.
-// The warehouse side starts monitoring and manages the sensor devices.
-const COLD_CHAIN_ROLES = ["admin", "warehouse_staff", "pharmacy_staff"];
-const COLD_CHAIN_MANAGER_ROLES = ["admin", "warehouse_staff"];
-const WAREHOUSE_ROLES = ["admin", "warehouse_staff"];
-const ADMIN_ROLES = ["admin"];
+// Roles are those derived from the organization membership (lib/access.js).
+const PHARMACY_ROLES = ["pharmacy_staff"];
+// Cold-chain shipments are warehouse -> pharmacy deliveries carried by a
+// delivery organization: all three see them. The warehouse starts monitoring
+// at dispatch; the delivery organization's managers run the fleet, the
+// sensor devices and the trips.
+const COLD_CHAIN_ROLES = ["warehouse_staff", "pharmacy_staff", "delivery_manager"];
+const COLD_CHAIN_START_ROLES = ["warehouse_staff", "delivery_manager"];
+const COLD_CHAIN_MANAGER_ROLES = ["delivery_manager"];
+const WAREHOUSE_ROLES = ["warehouse_staff"];
+// The legacy staff page (profiles.role) is superseded by organization members.
+const NOBODY = [];
 
 // Sidebar navigation for the whole dashboard. Each system module is a
 // top-level entry; modules with several pages list them under `items`.
@@ -81,7 +86,7 @@ export const dashboardNav = [
         title: "Create shipment",
         href: "/dashboard/cold-chain/start",
         icon: "package-plus",
-        roles: COLD_CHAIN_MANAGER_ROLES,
+        roles: COLD_CHAIN_START_ROLES,
         description: "Take over a shipment the warehouse dispatched and set its temperature limits.",
       },
       {
@@ -194,14 +199,15 @@ export const dashboardNav = [
         title: "Configuration",
         href: "/dashboard/warehouse/settings",
         icon: "settings",
-        roles: ADMIN_ROLES,
+        // Editing is for the warehouse's managers; the page says so to staff.
+        roles: WAREHOUSE_ROLES,
         description: "Warehouses, zones, racks, storage locations and medicines.",
       },
       {
         title: "Staff",
         href: "/dashboard/warehouse/staff",
         icon: "users",
-        roles: ADMIN_ROLES,
+        roles: NOBODY,
         description: "Staff accounts, roles and access.",
       },
     ],
@@ -275,7 +281,8 @@ export const dashboardNav = [
         icon: "bell",
         roles: PHARMACY_ROLES,
         description: "Low stock, reorder, near-expiry and expired stock.",
-      },
+      },
+
       {
         title: "Settings",
         href: "/dashboard/pharmacy/settings",

@@ -3,17 +3,19 @@
 //
 // GET   /               monitored shipments the user may see (?status=active|ended&test=true|false&limit=),
 //                       each with its newest reading, connection, delivery, open alerts and newest prediction
-// GET   /available      admin/warehouse: shipments in transit that are not monitored yet, with default limits
-// POST  /               admin/warehouse: start monitoring a shipment
+// GET   /available      warehouse / delivery manager: shipments in transit that are not monitored yet,
+//                       with default limits
+// POST  /               warehouse / delivery manager: start monitoring a shipment
 // GET   /:id            one monitored shipment (same shape as the list)
-// PATCH /:id            admin/warehouse: device, limits, expected delivery, reading interval;
+// PATCH /:id            warehouse / delivery manager: device, limits, expected delivery, reading interval;
 //                       { monitoringStatus: "ended" } stops accepting new readings
 // GET   /:id/readings   readings oldest first (?from=&to=&limit=, default the newest 1000)
 // GET   /:id/report     trip history: statistics over every reading of the trip and its GPS route
 // GET   /:id/alerts     alerts, most recent first (?status=open,acknowledged,resolved&limit=)
 // GET   /:id/risk       the newest risk prediction, or null when there is none yet
 //
-// Trip workflow (admin/warehouse): ready_for_dispatch -> allocated -> in_transit -> delivered
+// Who sees which shipment: see ../access.js.
+// Trip workflow (delivery manager): ready_for_dispatch -> allocated -> in_transit -> delivered
 // POST  /:id/allocate   { driverId, truckId, deviceId? } assign (or change, before the start) driver, truck
 //                       and sensor device (default: the truck's installed device)
 // POST  /:id/start      start the trip: readings are accepted from now; driver on trip, truck in use
@@ -25,8 +27,14 @@
 const express = require("express");
 const { supabase, MONITOR_SELECT, READING_SELECT, ALERT_SELECT, ISSUE_SELECT, loadMonitor, loadShipmentState, audit } = require("../store");
 const { HttpError, unwrap } = require("../errors");
-const { requireAnyStaff, requireWarehouseStaff, assertCanSee } = require("../../pharmacy/auth");
-const { scopeToVisible } = require("../../pharmacy/routes/common");
+const {
+  requireViewer,
+  requireOperator,
+  requireCarrierManager,
+  assertCanSeeShipment,
+  scopeShipmentList,
+  soleCarrierId,
+} = require("../access");
 const { userNames } = require("../../pharmacy/store");
 const {
   parse,
@@ -72,7 +80,7 @@ async function withState(rows) {
 async function loadVisible(req, select) {
   const { id: shipmentId } = parse(z.object({ id }), req.params);
   const row = await loadMonitor(shipmentId, select);
-  assertCanSee(req, row.pharmacy_id, "Monitored shipment");
+  await assertCanSeeShipment(req, shipmentId);
   return row;
 }
 
@@ -103,32 +111,41 @@ async function assertDeviceAssignable(deviceId, { isTest, shipmentId = null }) {
   }
 }
 
-router.get("/", requireAnyStaff, async (req, res) => {
+router.get("/", requireViewer, async (req, res) => {
   const query = parse(listQuery, req.query);
+  const scope = scopeShipmentList(req, MONITOR_SELECT);
   let builder = supabase
     .from("cold_chain_shipments")
-    .select(MONITOR_SELECT)
+    .select(scope.select)
     .order("started_at", { ascending: false })
     .limit(query.limit ?? 100);
-  builder = scopeToVisible(builder, req);
+  builder = scope.apply(builder);
   if (query.status) builder = builder.eq("monitoring_status", query.status);
   if (query.tripStatus) builder = builder.in("trip_status", query.tripStatus.split(","));
   if (query.test !== undefined) builder = builder.eq("is_test", query.test);
   res.json({ shipments: await withState(unwrap(await builder)) });
 });
 
-router.get("/available", requireWarehouseStaff, async (_req, res) => {
-  const shipments = unwrap(
-    await supabase
-      .from("shipments")
-      .select(
-        "id, shipment_number, dispatched_at, pharmacy:pharmacies(name), warehouse:warehouses(name), " +
-          "items:shipment_items(quantity_shipped, medicine:medicines(name, strength, storage_condition), batch:batches(batch_number))"
-      )
-      .eq("status", "in_transit")
-      .order("dispatched_at", { ascending: false })
-      .limit(200)
-  );
+router.get("/available", requireOperator, async (req, res) => {
+  const { user } = req;
+  let query = supabase
+    .from("shipments")
+    .select(
+      "id, shipment_number, dispatched_at, pharmacy:pharmacies(name), warehouse:warehouses(name), " +
+        "items:shipment_items(quantity_shipped, medicine:medicines(name, strength, storage_condition), batch:batches(batch_number))"
+    )
+    .eq("status", "in_transit")
+    .order("dispatched_at", { ascending: false })
+    .limit(200);
+  if (user.isWarehouseStaff) {
+    query = query.eq("warehouse_id", user.warehouseId);
+  } else if ((await soleCarrierId()) === user.deliveryOrgId) {
+    // The only carrier also takes shipments that have none yet.
+    query = query.or(`delivery_organization_id.eq.${user.deliveryOrgId},delivery_organization_id.is.null`);
+  } else {
+    query = query.eq("delivery_organization_id", user.deliveryOrgId);
+  }
+  const shipments = unwrap(await query);
   const monitored = shipments.length
     ? unwrap(await supabase.from("cold_chain_shipments").select("shipment_id").in("shipment_id", shipments.map((s) => s.id)))
     : [];
@@ -159,8 +176,9 @@ router.get("/available", requireWarehouseStaff, async (_req, res) => {
   });
 });
 
-router.post("/", requireWarehouseStaff, async (req, res) => {
+router.post("/", requireOperator, async (req, res) => {
   const body = parse(monitorCreate, req.body);
+  await assertCanSeeShipment(req, body.shipmentId, "Shipment");
   const shipment = unwrap(
     await supabase
       .from("shipments")
@@ -217,12 +235,12 @@ router.post("/", requireWarehouseStaff, async (req, res) => {
   res.status(201).json({ shipment: monitored, warnings: defaults.mixed ? [MIXED_WARNING] : [] });
 });
 
-router.get("/:id", requireAnyStaff, async (req, res) => {
+router.get("/:id", requireViewer, async (req, res) => {
   const [monitored] = await withState([await loadVisible(req)]);
   res.json({ shipment: monitored });
 });
 
-router.patch("/:id", requireWarehouseStaff, async (req, res) => {
+router.patch("/:id", requireOperator, async (req, res) => {
   const current = await loadVisible(req);
   const body = parse(monitorUpdate, req.body);
   if (current.monitoring_status === "ended") throw new HttpError(409, "Monitoring of this shipment has ended");
@@ -273,7 +291,7 @@ router.patch("/:id", requireWarehouseStaff, async (req, res) => {
   res.json({ shipment: monitored });
 });
 
-router.get("/:id/readings", requireAnyStaff, async (req, res) => {
+router.get("/:id/readings", requireViewer, async (req, res) => {
   const { shipment_id: shipmentId } = await loadVisible(req, "shipment_id, pharmacy_id");
   const query = parse(readingsQuery, req.query);
   const limit = query.limit ?? 1000;
@@ -304,7 +322,7 @@ router.get("/:id/readings", requireAnyStaff, async (req, res) => {
 });
 
 // Every reading of the trip, oldest first, in keyset pages by sensor time.
-router.get("/:id/report", requireAnyStaff, async (req, res) => {
+router.get("/:id/report", requireViewer, async (req, res) => {
   const row = await loadVisible(
     req,
     "shipment_id, pharmacy_id, trip_status, trip_started_at, delivered_at, temp_min_c, temp_max_c, humidity_min_pct, humidity_max_pct, reading_interval_seconds"
@@ -339,7 +357,7 @@ router.get("/:id/report", requireAnyStaff, async (req, res) => {
   res.json({ shipmentId: row.shipment_id, report, truncated: rows.length >= REPORT_MAX_READINGS });
 });
 
-router.get("/:id/alerts", requireAnyStaff, async (req, res) => {
+router.get("/:id/alerts", requireViewer, async (req, res) => {
   const { shipment_id: shipmentId } = await loadVisible(req, "shipment_id, pharmacy_id");
   const query = parse(alertsQuery, req.query);
   const statuses = query.status ? query.status.split(",").filter(Boolean) : [];
@@ -358,7 +376,7 @@ router.get("/:id/alerts", requireAnyStaff, async (req, res) => {
   res.json({ shipmentId, alerts: rows.map((row) => toAlert(row, names)) });
 });
 
-router.get("/:id/risk", requireAnyStaff, async (req, res) => {
+router.get("/:id/risk", requireViewer, async (req, res) => {
   const { shipment_id: shipmentId } = await loadVisible(req, "shipment_id, pharmacy_id");
   const row = unwrap(
     await supabase
@@ -379,7 +397,7 @@ async function respondWithShipment(res, shipmentId) {
   res.json({ shipment: monitored });
 }
 
-router.post("/:id/allocate", requireWarehouseStaff, async (req, res) => {
+router.post("/:id/allocate", requireCarrierManager, async (req, res) => {
   const { shipment_id: shipmentId, pharmacy_id: pharmacyId } = await loadVisible(req, "shipment_id, pharmacy_id");
   const body = parse(allocateBody, req.body);
   unwrap(
@@ -395,7 +413,7 @@ router.post("/:id/allocate", requireWarehouseStaff, async (req, res) => {
   await respondWithShipment(res, shipmentId);
 });
 
-router.post("/:id/start", requireWarehouseStaff, async (req, res) => {
+router.post("/:id/start", requireCarrierManager, async (req, res) => {
   const { shipment_id: shipmentId, pharmacy_id: pharmacyId } = await loadVisible(req, "shipment_id, pharmacy_id");
   unwrap(await supabase.rpc("cold_chain_start_trip", { p_shipment_id: shipmentId, p_user_id: req.user.id }));
   await audit(req, { action: "cold_chain.trip_started", entityType: "shipment", entityId: shipmentId, pharmacyId });
@@ -410,7 +428,7 @@ router.post("/:id/deliver", () => {
   throw new HttpError(403, "Only the assigned driver can confirm delivery, in the Driver Portal");
 });
 
-router.get("/:id/issues", requireAnyStaff, async (req, res) => {
+router.get("/:id/issues", requireViewer, async (req, res) => {
   const { shipment_id: shipmentId } = await loadVisible(req, "shipment_id, pharmacy_id");
   const rows = unwrap(await supabase.from("cold_chain_issues").select(ISSUE_SELECT).eq("shipment_id", shipmentId).order("created_at", { ascending: false }));
   const names = await userNames(rows.map((row) => row.resolved_by));

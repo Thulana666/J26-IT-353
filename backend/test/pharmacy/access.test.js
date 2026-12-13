@@ -5,21 +5,16 @@ process.env.SUPABASE_SECRET_KEY ??= "test-key";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { requireRole, requireWarehouseStaff, visiblePharmacyIds, assertCanSee } = require("../../src/pharmacy/auth");
+const { toUser } = require("../../src/platform/identity");
+const { accessFor, IDS } = require("../support/access");
 const { parse, z, int, id, text } = require("../../src/pharmacy/validation");
 const { HttpError } = require("../../src/pharmacy/errors");
 
 const PH1 = "11111111-1111-4111-8111-111111111111";
 const PH2 = "22222222-2222-4222-8222-222222222222";
 
-const user = (role, extra = {}) => ({
-  role,
-  isActive: true,
-  isAdmin: role === "admin",
-  isPharmacyStaff: role === "pharmacy_staff",
-  isWarehouseStaff: role === "warehouse_staff",
-  pharmacyId: role === "pharmacy_staff" ? PH1 : null,
-  ...extra,
-});
+// req.user as the backend builds it from user_access().
+const user = (role, options = {}, extra = {}) => ({ ...toUser(accessFor(role, { pharmacyId: PH1, ...options })), ...extra });
 
 const passes = (middleware, req) => {
   let called = false;
@@ -27,22 +22,30 @@ const passes = (middleware, req) => {
   return called;
 };
 
-test("requireRole lets admins and listed roles through, refuses others and inactive accounts", () => {
+test("requireRole lets listed roles through; the Main Admin has no pharmacy access; inactive and unapproved accounts are refused", () => {
   const pharmacyOnly = requireRole("pharmacy_staff");
   assert.equal(passes(pharmacyOnly, { user: user("pharmacy_staff") }), true);
-  assert.equal(passes(pharmacyOnly, { user: user("admin") }), true);
+  assert.equal(passes(pharmacyOnly, { user: user("pharmacy_manager") }), true);
+  assert.throws(() => passes(pharmacyOnly, { user: user("main_admin") }), (e) => e.status === 403);
   assert.throws(() => passes(pharmacyOnly, { user: user("warehouse_staff") }), (e) => e.status === 403);
-  assert.throws(() => passes(pharmacyOnly, { user: user("user") }), (e) => e.status === 403);
-  assert.throws(() => passes(requireWarehouseStaff, { user: user("warehouse_staff", { isActive: false, isWarehouseStaff: false }) }), /inactive/);
+  assert.throws(() => passes(pharmacyOnly, { user: user("user") }), /does not belong to an organization/);
+  assert.throws(() => passes(pharmacyOnly, { user: user("pharmacy_staff", { state: "pending" }) }), /waiting for approval/);
+  assert.throws(() => passes(requireWarehouseStaff, { user: user("warehouse_staff", { state: "inactive" }) }), /inactive/);
+  const managerOnly = requireRole("pharmacy_manager");
+  assert.equal(passes(managerOnly, { user: user("pharmacy_manager") }), true);
+  assert.throws(() => passes(managerOnly, { user: user("pharmacy_staff") }), (e) => e.status === 403);
 });
 
-test("pharmacy staff see only their pharmacy; warehouse staff and admins see all", () => {
+test("pharmacy staff see only their pharmacy; warehouse staff the pharmacies they supply; nobody sees all", () => {
   assert.deepEqual(visiblePharmacyIds({ user: user("pharmacy_staff") }), [PH1]);
-  assert.equal(visiblePharmacyIds({ user: user("warehouse_staff") }), null);
-  assert.equal(visiblePharmacyIds({ user: user("admin") }), null);
+  assert.deepEqual(visiblePharmacyIds({ user: user("warehouse_staff", {}, { suppliedPharmacyIds: [PH2] }) }), [PH2]);
+  assert.deepEqual(visiblePharmacyIds({ user: user("main_admin") }), []);
   assert.deepEqual(visiblePharmacyIds({ user: user("user") }), []);
   assert.doesNotThrow(() => assertCanSee({ user: user("pharmacy_staff") }, PH1));
   assert.throws(() => assertCanSee({ user: user("pharmacy_staff") }, PH2, "Order"), (e) => e instanceof HttpError && e.status === 404 && /Order not found/.test(e.message));
+  const warehouse = { user: user("warehouse_staff", {}, { suppliedPharmacyIds: [PH1] }) };
+  assert.doesNotThrow(() => assertCanSee(warehouse, PH1, "Order", IDS.warehouse));
+  assert.throws(() => assertCanSee(warehouse, PH1, "Order", "another-warehouse"), (e) => e.status === 404);
 });
 
 test("validation returns 400 with per-field messages, including nested items", () => {

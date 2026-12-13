@@ -5,7 +5,7 @@ const QRCode = require("qrcode");
 const store = require("../store");
 const { HttpError, unwrap } = require("../errors");
 const { rules, validate, fieldError, toColumns } = require("../validation");
-const { requireAdmin } = require("../auth");
+const { requireWarehouseManager } = require("../auth");
 const { buildHierarchy } = require("../services");
 const { todayISO } = require("../dates");
 const { STORAGE_CONDITIONS, ZONE_TYPES, ACCESSIBILITY } = require("../constants");
@@ -40,7 +40,7 @@ router.get("/locations", async (req, res) => {
   res.json({ locations });
 });
 
-router.post("/zones", requireAdmin, async (req, res) => {
+router.post("/zones", requireWarehouseManager, async (req, res) => {
   const values = validate(req.body, {
     warehouseId: rules.uuid({ required: true }),
     code: rules.string({ required: true, max: 20 }),
@@ -67,7 +67,7 @@ router.post("/zones", requireAdmin, async (req, res) => {
   res.status(201).json({ zone: row });
 });
 
-router.post("/racks", requireAdmin, async (req, res) => {
+router.post("/racks", requireWarehouseManager, async (req, res) => {
   const values = validate(req.body, {
     zoneId: rules.uuid({ required: true }),
     code: rules.string({ required: true, max: 20 }),
@@ -92,7 +92,7 @@ const LOCATION_COLUMNS = {
   isActive: "is_active",
 };
 
-router.post("/locations", requireAdmin, async (req, res) => {
+router.post("/locations", requireWarehouseManager, async (req, res) => {
   const values = validate(req.body, {
     rackId: rules.uuid({ required: true }),
     code: rules.string({ required: true, max: 30 }),
@@ -106,7 +106,7 @@ router.post("/locations", requireAdmin, async (req, res) => {
   res.status(201).json({ location: await store.getLocation(row.id) });
 });
 
-router.patch("/locations/:id", requireAdmin, async (req, res) => {
+router.patch("/locations/:id", requireWarehouseManager, async (req, res) => {
   const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
   const values = validate(req.body, {
     level: rules.int({ min: 1, max: 20 }),
@@ -125,7 +125,7 @@ router.patch("/locations/:id", requireAdmin, async (req, res) => {
 
 // PATCH /api/warehouse/storage/zones/:id - name, temperature range, secure flag.
 // Zone type and storage condition are fixed once stock may be stored there.
-router.patch("/zones/:id", requireAdmin, async (req, res) => {
+router.patch("/zones/:id", requireWarehouseManager, async (req, res) => {
   const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
   const values = validate(req.body, {
     name: rules.string({ max: 120 }),
@@ -156,7 +156,7 @@ router.patch("/zones/:id", requireAdmin, async (req, res) => {
   res.json({ zone: row });
 });
 
-router.patch("/racks/:id", requireAdmin, async (req, res) => {
+router.patch("/racks/:id", requireWarehouseManager, async (req, res) => {
   const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
   const values = validate(req.body, {
     code: rules.string({ max: 20 }),

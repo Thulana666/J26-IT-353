@@ -2,50 +2,72 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { REGISTRATION_TYPES, joinSchema } from "@/lib/registration";
 
-const MIN_PASSWORD_LENGTH = 8;
+// Creates the account with Supabase Auth. For an organization, the
+// registration details travel with the sign-up and the database's
+// handle_new_user() trigger creates the organization (pending approval when
+// that setting is on), its pharmacy or warehouse record and the manager
+// membership in the same transaction as the account: if any step fails,
+// nothing is created. Nobody can register as an administrator.
+//
+// type: "pharmacy" | "warehouse" | "delivery" | "join"
+// Returns { error, fields? } on failure; redirects on success.
+export async function register(type, input) {
+  const schema = type === "join" ? joinSchema : REGISTRATION_TYPES[type]?.schema;
+  if (!schema) return { error: "Choose what you are registering." };
 
-export async function signup(_prevState, formData) {
-  const fullName = String(formData.get("full_name") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-  const confirmPassword = String(formData.get("confirm_password") ?? "");
-  const values = { fullName, email };
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    const fields = {};
+    for (const issue of parsed.error.issues) fields[issue.path.join(".")] ??= issue.message;
+    return { error: "Check the highlighted fields.", fields };
+  }
+  const values = parsed.data;
 
-  if (!fullName || !email || !password) {
-    return { error: "Please fill in all fields.", values };
-  }
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    return {
-      error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
-      values,
-    };
-  }
-  if (password !== confirmPassword) {
-    return { error: "Passwords do not match.", values };
-  }
+  const data =
+    type === "join"
+      ? { full_name: values.fullName }
+      : {
+          full_name: values.contactPerson,
+          registration: {
+            type,
+            name: values.name,
+            registration_number: values.registrationNumber || null,
+            contact_person: values.contactPerson,
+            phone: values.phone,
+            address: values.address,
+          },
+        };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    // Picked up by the handle_new_user trigger to fill profiles.full_name.
-    options: { data: { full_name: fullName } },
+  const { data: result, error } = await supabase.auth.signUp({
+    email: values.email,
+    password: values.password,
+    options: { data },
   });
 
   if (error) {
     console.error("Supabase signUp failed:", error);
-    const message =
-      error.name === "AuthRetryableFetchError"
-        ? "Could not reach the authentication server. Please try again."
-        : error.message;
-    return { error: message, values };
+    if (error.name === "AuthRetryableFetchError") {
+      return { error: "Could not reach the authentication server. Please try again." };
+    }
+    if (/already registered|already exists/i.test(error.message)) {
+      return { error: "An account with this email already exists. Sign in instead.", fields: { email: "This email is already registered." } };
+    }
+    if (/database error/i.test(error.message)) {
+      return { error: "The registration could not be saved. Check the details and try again." };
+    }
+    return { error: error.message };
   }
 
-  // Email confirmation is disabled in Supabase, so signUp returns a session.
-  if (!data.session) {
-    return { error: "Could not sign you in. Please try signing in.", values };
+  // With email confirmation on, Supabase returns no session until the email
+  // is confirmed.
+  if (!result.session) {
+    return { confirmEmail: true };
   }
 
-  redirect("/dashboard");
+  // The status page explains a pending approval; active accounts continue to
+  // their workspace from there.
+  redirect("/account/status");
 }

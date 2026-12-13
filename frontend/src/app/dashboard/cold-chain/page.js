@@ -41,7 +41,7 @@ const outsideLimits = (s) =>
 export default async function ColdChainPage() {
   const [{ profile }, [data, error]] = await Promise.all([getViewer(), safe(coldChainApi("/shipments", { query: { tripStatus: "ready_for_dispatch,allocated,in_transit", limit: 100 } }))]);
   // Admins and warehouse staff start monitoring and manage devices (the backend enforces it too).
-  const canManage = profile?.status === "active" && ["admin", "warehouse_staff"].includes(profile.role);
+  const canManage = profile?.status === "active" && ["warehouse_staff", "delivery_manager"].includes(profile.role);
   if (error) {
     return (
       <>
@@ -65,12 +65,16 @@ export default async function ColdChainPage() {
         {hasTestData && <TestDataBadge />}
         {canManage && (
           <>
-            <Button variant="outline" nativeButton={false} render={<Link href="/dashboard/cold-chain/drivers" />}>
-              Drivers
-            </Button>
-            <Button variant="outline" nativeButton={false} render={<Link href="/dashboard/cold-chain/trucks" />}>
-              Trucks
-            </Button>
+            {profile.role === "delivery_manager" && (
+              <>
+                <Button variant="outline" nativeButton={false} render={<Link href="/dashboard/cold-chain/drivers" />}>
+                  Drivers
+                </Button>
+                <Button variant="outline" nativeButton={false} render={<Link href="/dashboard/cold-chain/trucks" />}>
+                  Trucks
+                </Button>
+              </>
+            )}
             <Button nativeButton={false} render={<Link href="/dashboard/cold-chain/start" />}>
               Create shipment
             </Button>

@@ -4,7 +4,7 @@ const express = require("express");
 const store = require("../store");
 const { HttpError, unwrap } = require("../errors");
 const { rules, validate } = require("../validation");
-const { requireAdmin } = require("../auth");
+const { requireWarehouseManager } = require("../auth");
 const { todayISO } = require("../dates");
 const { parseQrInput } = require("../qr");
 const { toQrCode } = require("../mappers");
@@ -69,7 +69,7 @@ router.post("/batch/:batchId", async (req, res) => {
 });
 
 // POST /api/warehouse/qr/:id/deactivate - e.g. a lost label.
-router.post("/:id/deactivate", requireAdmin, async (req, res) => {
+router.post("/:id/deactivate", requireWarehouseManager, async (req, res) => {
   const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
   const rows = unwrap(
     await supabase

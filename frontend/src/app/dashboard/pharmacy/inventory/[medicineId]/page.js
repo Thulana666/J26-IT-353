@@ -54,7 +54,8 @@ export default async function ProductDetailPage({ params, searchParams }) {
 
   const { product, totals, settings, recommendation: rec } = data;
   const units = unitLabel(product);
-  const isAdmin = context?.user?.isAdmin;
+  // Stock corrections are for the pharmacy's managers.
+  const isAdmin = context?.user?.isManager;
   return (
     <>
       <PharmacyRealtime tables={["pharmacy_inventory"]} />

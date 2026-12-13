@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { UUID_RE, coldChainApi } from "@/lib/cold-chain/api";
 import { createClient } from "@/lib/supabase/server";
+import { homeFor, isUsable } from "@/lib/access";
 import { WarehouseApiError } from "@/lib/warehouse/api";
 
 // Server actions of the Driver Portal (Component 2). Sign-in uses the
@@ -34,13 +35,14 @@ export async function driverLogin(_previous, formData) {
     return { error: "Invalid email or password.", email };
   }
 
-  const { data: profile } = await supabase.from("profiles").select("role, status").eq("id", data.user.id).single();
-  if (profile?.status !== "active") {
+  const { data: access } = await supabase.rpc("my_access");
+  if (access?.state === "inactive") {
     await supabase.auth.signOut();
-    return { error: "Your account is inactive. Please contact the warehouse.", email };
+    return { error: "Your account is inactive. Please contact your delivery organization.", email };
   }
-  // Staff who sign in here go to their usual dashboard.
-  redirect(profile.role === "driver" ? "/driver/dashboard" : "/dashboard");
+  // Staff who sign in here go to their usual dashboard; anyone waiting for
+  // approval or a manager sees the status page.
+  redirect(isUsable(access) ? homeFor(access) : "/account/status");
 }
 
 export async function driverLogout() {

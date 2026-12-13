@@ -22,9 +22,12 @@ export function cleanParams(params) {
   );
 }
 
+// isAdmin: may use the manager-only warehouse controls (configuration, batch
+// status, label deactivation, stock corrections): the warehouse's managers.
 export async function getViewer() {
-  const { user, profile } = await requireUser();
-  return { user, profile, isAdmin: profile?.role === "admin" && profile?.status === "active" };
+  const { user, profile, access } = await requireUser();
+  const isManager = access?.organization?.type === "warehouse" && Boolean(access.membership?.isManager);
+  return { user, profile, access, isAdmin: isManager };
 }
 
 export function getWarehouses() {

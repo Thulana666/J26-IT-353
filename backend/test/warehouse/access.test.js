@@ -1,5 +1,6 @@
 // Role permissions of the warehouse API over HTTP, with a fake Supabase
-// client: who may read, operate and configure the warehouse.
+// client: who may read, operate and configure the warehouse. Access comes from
+// user_access() (organization membership), see test/support/access.js.
 process.env.SUPABASE_URL ??= "http://localhost:54321";
 process.env.SUPABASE_SECRET_KEY ??= "test-key";
 
@@ -10,27 +11,32 @@ const supabase = require("../../src/config/supabase");
 const { installFakeSupabase, filterValue } = require("../cold-chain/fake-supabase");
 const { medicinesRouter, warehouseRouter } = require("../../src/warehouse");
 const { assignmentFor } = require("../../src/warehouse/routes/staff");
+const { accessFor, IDS } = require("../support/access");
 
-// token -> profile; the fake getClaims() returns the profile id as subject.
-const PROFILES = {
-  admin: { id: "u-admin", role: "admin", status: "active" },
-  warehouse: { id: "u-wh", role: "warehouse_staff", status: "active" },
-  pharmacy: { id: "u-ph", role: "pharmacy_staff", status: "active" },
-  user: { id: "u-user", role: "user", status: "active" },
-  inactiveWarehouse: { id: "u-off", role: "warehouse_staff", status: "inactive" },
+const W = IDS.warehouse;
+const OTHER_WAREHOUSE = "99999999-9999-4999-8999-999999999999";
+
+// token -> user_access(); the fake getClaims() returns the user id as subject.
+const ACCESS = {
+  admin: accessFor("main_admin", { userId: "u-admin" }),
+  manager: accessFor("warehouse_manager", { userId: "u-whm" }),
+  warehouse: accessFor("warehouse_staff", { userId: "u-wh" }),
+  pharmacy: accessFor("pharmacy_staff", { userId: "u-ph" }),
+  user: accessFor("user", { userId: "u-user" }),
+  inactiveWarehouse: accessFor("warehouse_staff", { userId: "u-off", state: "inactive" }),
+  otherWarehouse: accessFor("warehouse_staff", { userId: "u-wh2", warehouseId: OTHER_WAREHOUSE }),
 };
+const byId = new Map(Object.values(ACCESS).map((a) => [a.userId, a]));
 
 supabase.auth.getClaims = async (token) => {
-  const profile = PROFILES[token];
-  return profile ? { data: { claims: { sub: profile.id } }, error: null } : { data: null, error: new Error("bad token") };
+  const access = ACCESS[token];
+  return access ? { data: { claims: { sub: access.userId } }, error: null } : { data: null, error: new Error("bad token") };
 };
 installFakeSupabase(supabase, (query) => {
-  if (query.table === "profiles") {
-    const rows = Object.values(PROFILES).map((p) => ({ ...p, email: `${p.id}@test`, full_name: null }));
-    if (!query.single) return { data: rows, error: null };
-    const id = filterValue(query, "eq", "id");
-    return { data: rows.find((p) => p.id === id) ?? null, error: null };
-  }
+  if (query.table === "rpc:user_access") return { data: byId.get(query.args.p_user) ?? null, error: null };
+  // Every order, return and storage location in this fake belongs to warehouse W.
+  if (["rpc:location_warehouse", "rpc:zone_warehouse", "rpc:rack_warehouse"].includes(query.table)) return { data: W, error: null };
+  if (query.table === "purchase_orders" && query.single) return { data: { warehouse_id: W }, error: null };
   // Every other query: an empty result.
   return { data: query.single ? null : [], error: null };
 });
@@ -68,8 +74,8 @@ describe("warehouse API access by role", () => {
     assert.equal((await call("/warehouse/inventory", { token: "forged" })).status, 401);
   });
 
-  test("pharmacy staff, plain users and inactive accounts cannot use warehouse operations", async () => {
-    for (const token of ["pharmacy", "user", "inactiveWarehouse"]) {
+  test("pharmacy staff, the Main Admin, accounts without an organization and inactive accounts cannot use warehouse operations", async () => {
+    for (const token of ["pharmacy", "admin", "user", "inactiveWarehouse"]) {
       for (const [path, method] of [
         ["/warehouse/inventory", "GET"],
         ["/warehouse/orders", "GET"],
@@ -78,20 +84,28 @@ describe("warehouse API access by role", () => {
       ]) {
         const { status, body } = await call(path, { token, method, body: method === "POST" ? {} : undefined });
         assert.equal(status, 403, `${token} ${method} ${path}`);
-        assert.match(body.error, token === "inactiveWarehouse" ? /inactive/ : /role does not allow/);
+        const expected = { inactiveWarehouse: /inactive/, user: /does not belong to an organization/ }[token] ?? /role does not allow/;
+        assert.match(body.error, expected);
       }
     }
   });
 
-  test("warehouse staff and admins can use warehouse operations", async () => {
-    for (const token of ["warehouse", "admin"]) {
+  test("warehouse staff and managers can use warehouse operations", async () => {
+    for (const token of ["warehouse", "manager"]) {
       const { status } = await call("/warehouse/orders", { token });
       assert.equal(status, 200, token);
     }
   });
 
-  test("configuration and stock corrections are admin-only", async () => {
-    const zone = { warehouseId: ORDER, code: "Z", name: "Zone" };
+  test("another warehouse's orders and ids are answered 404", async () => {
+    assert.equal((await call(`/warehouse/orders/${ORDER}`, { token: "otherWarehouse" })).status, 404);
+    assert.equal((await call(`/warehouse/inventory?warehouseId=${W}`, { token: "otherWarehouse" })).status, 404);
+    const move = { batchId: ORDER, movementType: "transfer", quantity: 1, fromLocationId: ORDER, toLocationId: ORDER };
+    assert.equal((await call("/warehouse/movements", { token: "otherWarehouse", method: "POST", body: move })).status, 404);
+  });
+
+  test("configuration and stock corrections are manager-only", async () => {
+    const zone = { warehouseId: W, code: "Z", name: "Zone" };
     assert.equal((await call("/warehouse/storage/zones", { token: "warehouse", method: "POST", body: zone })).status, 403);
     assert.equal((await call(`/warehouse/warehouses/${ORDER}`, { token: "warehouse", method: "PATCH", body: { name: "x" } })).status, 403);
     assert.equal((await call(`/warehouse/batches/${ORDER}`, { token: "warehouse", method: "PATCH", body: { status: "recalled" } })).status, 403);
@@ -100,23 +114,25 @@ describe("warehouse API access by role", () => {
     };
     const denied = await call("/warehouse/movements", { token: "warehouse", method: "POST", body: disposal });
     assert.equal(denied.status, 403);
-    assert.match(denied.body.error, /Only admins can record a disposal/);
+    assert.match(denied.body.error, /Only a warehouse manager can record a disposal/);
+    const zoneByManager = await call("/warehouse/storage/zones", { token: "manager", method: "POST", body: zone });
+    assert.notEqual(zoneByManager.status, 403);
   });
 
-  test("the medicine catalogue is readable by staff but written only by admins", async () => {
+  test("the medicine catalogue is readable by approved accounts, written by warehouse managers and the Main Admin", async () => {
     assert.equal((await call("/medicines", { token: "pharmacy" })).status, 200);
+    assert.equal((await call("/medicines", { token: "admin" })).status, 200);
     assert.equal((await call("/medicines", { token: "user" })).status, 403);
     assert.equal((await call("/medicines", { token: "pharmacy", method: "POST", body: { name: "X" } })).status, 403);
     assert.equal((await call("/medicines", { token: "warehouse", method: "POST", body: { name: "X" } })).status, 403);
+    assert.notEqual((await call("/medicines", { token: "manager", method: "POST", body: { name: "X" } })).status, 403);
+    assert.notEqual((await call("/medicines", { token: "admin", method: "POST", body: { name: "X" } })).status, 403);
   });
 
-  test("staff access is managed by admins only", async () => {
-    for (const token of ["warehouse", "pharmacy", "user"]) {
+  test("the legacy staff list is closed: members are managed by organization managers", async () => {
+    for (const token of ["warehouse", "manager", "pharmacy", "user", "admin"]) {
       assert.equal((await call("/warehouse/staff", { token })).status, 403, token);
     }
-    assert.equal((await call("/warehouse/staff", { token: "admin" })).status, 200);
-    const self = await call("/warehouse/staff/u-admin", { token: "admin", method: "PATCH", body: { role: "user", status: "active" } });
-    assert.equal(self.status, 400); // not a uuid
   });
 
   test("only pharmacy staff get a pharmacy; warehouse staff need a warehouse", () => {

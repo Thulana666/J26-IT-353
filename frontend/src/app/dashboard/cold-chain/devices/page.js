@@ -14,7 +14,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export const metadata = { title: "Sensor devices | PharmaTwin" };
 
-const MANAGER_ROLES = ["admin", "warehouse_staff"];
+// Devices belong to the delivery organization; its managers register and manage them.
+const MANAGER_ROLES = ["delivery_manager"];
 
 const READING_EXAMPLE = `POST /api/cold-chain/readings
 X-Device-Id: ESP32-001
@@ -56,7 +57,7 @@ async function loadDevices() {
 export default async function DevicesPage() {
   const { profile } = await getViewer();
   const canView = profile?.status === "active" && MANAGER_ROLES.includes(profile.role);
-  const isAdmin = canView && profile.role === "admin";
+  const isAdmin = canView;
   const title = "Sensor devices";
   const description = "ESP32 loggers and development simulators that send cold-chain readings.";
   const startMonitoring = (

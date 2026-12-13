@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export const metadata = { title: "Create shipment | PharmaTwin" };
 
-const MANAGER_ROLES = ["admin", "warehouse_staff"];
+const MANAGER_ROLES = ["warehouse_staff", "delivery_manager"];
 
 export default async function StartMonitoringPage() {
   const { profile } = await getViewer();

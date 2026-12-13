@@ -14,7 +14,7 @@ export const metadata = {
 };
 
 export default async function DashboardLayout({ children }) {
-  const { user, profile } = await requireUser();
+  const { user, profile, access } = await requireUser();
   // Drivers use the Driver Portal (Component 2), not the staff dashboard.
   if (profile?.role === "driver") redirect("/driver/dashboard");
   // Remember whether the sidebar was collapsed (cookie set by SidebarProvider).
@@ -27,6 +27,7 @@ export default async function DashboardLayout({ children }) {
         <SidebarInset>
           <SiteHeader
             profile={profile}
+            access={access}
             email={user.email}
             alerts={
               <Suspense fallback={<AlertsMenuPlaceholder />}>

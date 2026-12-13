@@ -26,7 +26,13 @@ router.get("/", async (req, res) => {
   });
   const statuses = status ? status.split(",").filter(Boolean) : [];
   if (statuses.some((s) => !STATUSES.includes(s))) throw new HttpError(400, `status must be ${STATUSES.join(", ")}`);
-  let query = supabase.from("shipment_discrepancies").select(DISCREPANCY_SELECT).order("reported_at", { ascending: false }).limit(limit);
+  // Reports on this warehouse's shipments only.
+  let query = supabase
+    .from("shipment_discrepancies")
+    .select(`${DISCREPANCY_SELECT}, scope:shipments!inner(warehouse_id)`)
+    .eq("scope.warehouse_id", req.user.warehouseId)
+    .order("reported_at", { ascending: false })
+    .limit(limit);
   if (statuses.length) query = query.in("status", statuses);
   const rows = unwrap(await query);
   const names = await userNames(rows.flatMap((r) => [r.reported_by, r.resolved_by]));

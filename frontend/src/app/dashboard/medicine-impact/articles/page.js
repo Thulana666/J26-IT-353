@@ -43,7 +43,7 @@ export const metadata = {
 export default async function ArticlesPage({ searchParams }) {
   const { page: requestedPage } = await searchParams;
   const { profile } = await requireUser();
-  const canRefresh = profile?.role === "admin" && profile?.status === "active";
+  const canRefresh = profile?.role === "main_admin" && profile?.status === "active";
 
   let result = null;
   let counts = null;

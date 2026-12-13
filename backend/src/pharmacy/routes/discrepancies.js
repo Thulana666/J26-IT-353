@@ -29,8 +29,10 @@ const namesOf = (rows) => userNames(rows.flatMap((r) => [r.reported_by, r.resolv
 router.get("/", requireAnyStaff, async (req, res) => {
   const { statuses, limit } = parseList(req, STATUSES);
   const filters = parse(z.object({ shipmentId: optional(id), medicineId: optional(id) }), req.query);
-  let query = supabase.from("shipment_discrepancies").select(DISCREPANCY_SELECT).order("reported_at", { ascending: false }).limit(limit);
-  query = scopeToVisible(query, req);
+  // Warehouse staff: reports on their own warehouse's shipments.
+  const select = req.user.isWarehouseStaff ? `${DISCREPANCY_SELECT}, scope:shipments!inner(warehouse_id)` : DISCREPANCY_SELECT;
+  let query = supabase.from("shipment_discrepancies").select(select).order("reported_at", { ascending: false }).limit(limit);
+  query = scopeToVisible(query, req, { warehouseColumn: "scope.warehouse_id" });
   if (statuses.length) query = query.in("status", statuses);
   if (filters.shipmentId) query = query.eq("shipment_id", filters.shipmentId);
   if (filters.medicineId) query = query.eq("medicine_id", filters.medicineId);

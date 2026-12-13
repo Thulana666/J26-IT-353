@@ -6,7 +6,9 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 
 // Top bar: sidebar toggle, breadcrumb, then alerts, theme and account on the
 // right. `alerts` is the (streamed) alerts menu, or nothing.
-export function SiteHeader({ profile, email, alerts = null }) {
+const PLATFORM_ROLE_LABELS = { main_admin: "Main Admin", super_admin: "Super Admin" };
+
+export function SiteHeader({ profile, access, email, alerts = null }) {
   return (
     <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4 sm:px-6">
       <SidebarTrigger className="-ml-1" />
@@ -18,7 +20,9 @@ export function SiteHeader({ profile, email, alerts = null }) {
         <UserMenu
           name={profile?.full_name}
           email={profile?.email ?? email}
-          role={profile?.role ?? "user"}
+          role={access?.membership?.roleLabel ?? PLATFORM_ROLE_LABELS[access?.platformRole] ?? "User"}
+          organization={access?.organization?.name}
+          canManageMembers={Boolean(access?.membership?.isManager)}
         />
       </div>
     </header>

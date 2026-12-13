@@ -37,7 +37,7 @@ const formatDateTime = (value) =>
 
 export default async function RecentNewsPage({ searchParams }) {
   const { profile } = await requireUser();
-  const canRun = profile?.role === "admin" && profile?.status === "active";
+  const canRun = profile?.role === "main_admin" && profile?.status === "active";
   const filters = parseNewsFilters(await searchParams);
   const active = filterParams(filters);
   const filtered = Object.keys(active).length > 0;

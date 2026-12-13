@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOutIcon } from "lucide-react";
+import Link from "next/link";
+import { LogOutIcon, UsersIcon } from "lucide-react";
 import { useTransition } from "react";
 import { logout } from "@/app/login/actions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -25,7 +26,7 @@ function getInitials(name, email) {
     .join("");
 }
 
-export function UserMenu({ name, email, role }) {
+export function UserMenu({ name, email, role, organization, canManageMembers = false }) {
   const [isPending, startTransition] = useTransition();
 
   return (
@@ -51,10 +52,20 @@ export function UserMenu({ name, email, role }) {
               {name || "User"}
             </span>
             <span className="truncate">{email}</span>
-            <span className="capitalize">{role}</span>
+            <span>{role}</span>
+            {organization && <span className="truncate">{organization}</span>}
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        {canManageMembers && (
+          <>
+            <DropdownMenuItem render={<Link href="/dashboard/organization/members" />}>
+              <UsersIcon size={16} aria-hidden="true" />
+              Members
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem
           variant="destructive"
           disabled={isPending}
