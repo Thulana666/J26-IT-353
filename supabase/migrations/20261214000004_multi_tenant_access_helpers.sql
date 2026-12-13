@@ -1,5 +1,5 @@
 -- Multi-tenant platform, step 5 of 6: access helper functions.
--- DRAFT for review (Phase 2). Not applied.
+-- Reviewed and approved in Phase 2.
 --
 -- All helpers are `stable security definer set search_path = ''`, so policies
 -- stay short and the lookups do not depend on the caller's own row level

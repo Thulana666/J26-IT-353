@@ -1,5 +1,5 @@
 -- Multi-tenant platform, step 6 of 6: row level security policies.
--- DRAFT for review (Phase 2). Not applied.
+-- Reviewed and approved in Phase 2.
 --
 -- Only SELECT policies are granted to signed-in users: every write still goes
 -- through the backend (service role) or through security definer database

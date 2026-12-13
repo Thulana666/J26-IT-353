@@ -1,5 +1,5 @@
 -- Multi-tenant platform, step 2 of 6: nullable organization columns.
--- DRAFT for review (Phase 2). Not applied.
+-- Reviewed and approved in Phase 2.
 --
 -- Additive and nullable only; values are filled in step 3 and constraints
 -- added in step 4.

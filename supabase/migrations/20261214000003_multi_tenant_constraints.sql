@@ -1,5 +1,5 @@
 -- Multi-tenant platform, step 4 of 6: constraints, type checks and indexes.
--- DRAFT for review (Phase 2). Not applied.
+-- Reviewed and approved in Phase 2.
 --
 -- Runs after the backfill (step 3). The NOT NULL constraints below fail, and
 -- nothing is changed, if any row was left without an organization.

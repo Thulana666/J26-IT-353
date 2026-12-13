@@ -1,8 +1,7 @@
 # Multi-tenant platform: Phase 2 data model (draft)
 
-Status: draft for review. Nothing here is applied to any database. The SQL
-files in `drafts/` move to `supabase/migrations/` only after approval
-(Phase 3), in this order:
+Status: approved in Phase 2. The SQL files are in `supabase/migrations/`
+(moved there in Phase 3), in this order:
 
 | # | File | What it does |
 |---|------|--------------|
@@ -12,6 +11,7 @@ files in `drafts/` move to `supabase/migrations/` only after approval
 | 4 | `20261214000003_multi_tenant_constraints.sql` | NOT NULL, organization-type triggers, type lock, audit trigger, indexes. |
 | 5 | `20261214000004_multi_tenant_access_helpers.sql` | Security definer helpers; redefines 4 existing helpers in place. |
 | 6 | `20261214000005_multi_tenant_rls.sql` | Policy replacement. Apply together with step 5. |
+| 7 | `20261214000006_multi_tenant_writers.sql` | Added in Phase 3: organization columns filled for backend and background writers; fleet must belong to the carrier. |
 
 ## Design decisions
 

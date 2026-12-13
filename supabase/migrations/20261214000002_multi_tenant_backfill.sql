@@ -1,5 +1,5 @@
 -- Multi-tenant platform, step 3 of 6: backfill existing data.
--- DRAFT for review (Phase 2). Not applied.
+-- Reviewed and approved in Phase 2.
 --
 -- Safe to re-run: every step only fills what is still empty. Nothing is
 -- deleted. updated_at of the touched rows is preserved (the set_updated_at

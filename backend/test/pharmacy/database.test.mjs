@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { linkLegacyRole, inspect } from "../support/tenancy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -37,6 +38,8 @@ const rejects = (promise, pattern) => assert.rejects(promise, (e) => (assert.mat
 async function makeUser(email, role, pharmacyCode = null) {
   const { id } = await one("insert into auth.users (email) values ($1) returning id", [email]);
   await db.query("update public.profiles set role = $2, pharmacy_id = (select id from public.pharmacies where code = $3) where id = $1", [id, role, pharmacyCode]);
+  const { pharmacy_id: pharmacyId } = await one("select pharmacy_id from public.profiles where id = $1", [id]);
+  await linkLegacyRole(db, id, role, { pharmacyId });
   return id;
 }
 
@@ -549,11 +552,18 @@ describe("row level security", () => {
     });
   });
 
-  test("plain users see no pharmacy data; admins see every pharmacy", async () => {
+  test("plain users see no pharmacy data; the Main Admin sees one pharmacy's data only while inspecting it", async () => {
     await asUser(plainUser, async () => {
       for (const t of ["pharmacies", "sales", "purchase_orders", "pharmacy_inventory", "audit_logs"]) assert.equal(await count(t), 0, t);
     });
-    await asUser(admin, async () => assert.equal((await one("select count(distinct pharmacy_id)::int c from sales")).c, 2));
+    await asUser(admin, async () => assert.equal(await count("sales"), 0));
+    const colOrg = (await one("select organization_id from pharmacies where id = $1", [COL])).organization_id;
+    const end = await inspect(db, admin, colOrg);
+    await asUser(admin, async () =>
+      assert.deepEqual((await all("select distinct pharmacy_id from sales")).map((r) => r.pharmacy_id), [COL])
+    );
+    await end();
+    await asUser(admin, async () => assert.equal(await count("sales"), 0));
   });
 
   test("signed-in users cannot write stock, sales or roles, or call the functions", async () => {

@@ -1,5 +1,5 @@
 -- Multi-tenant platform, step 1 of 6: new tables and profile columns.
--- DRAFT for review (Phase 2). Not applied.
+-- Reviewed and approved in Phase 2.
 --
 -- Additive only: no table, column or row is removed or renamed.
 --

@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { linkLegacyRole, inspect } from "../support/tenancy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -36,6 +37,8 @@ async function makeUser(email, role, pharmacyCode = null) {
     "update public.profiles set role = $2, pharmacy_id = (select id from public.pharmacies where code = $3) where id = $1",
     [id, role, pharmacyCode]
   );
+  const { pharmacy_id: pharmacyId } = await one("select pharmacy_id from public.profiles where id = $1", [id]);
+  await linkLegacyRole(db, id, role, { pharmacyId });
   return id;
 }
 
@@ -273,8 +276,10 @@ describe("staff warehouse assignment", () => {
 });
 
 describe("row level security", () => {
-  test("warehouse tables are readable by warehouse staff and admins only", async () => {
-    for (const [user, expectRows] of [[whStaff, true], [admin, true], [colStaff, false], [plainUser, false]]) {
+  test("warehouse tables are readable by the warehouse's members, and the Main Admin while inspecting", async () => {
+    const whOrg = (await one("select organization_id from warehouses where id = $1", [WH])).organization_id;
+    const end = await inspect(db, admin, whOrg);
+    for (const [user, expectRows] of [[whStaff, true], [admin, true], [colStaff, false]]) {
       const counts = await asUser(user, async () => ({
         stock: (await one("select count(*)::int c from warehouse_stock")).c,
         movements: (await one("select count(*)::int c from inventory_movements")).c,
@@ -286,8 +291,15 @@ describe("row level security", () => {
       assert.equal(counts.movements > 0, expectRows);
       assert.equal(counts.fulfilments > 0, expectRows);
       assert.equal(counts.view > 0, expectRows);
-      assert.ok(counts.medicines > 0, "shared medicines stay readable");
+      assert.ok(counts.medicines > 0, "shared medicines stay readable for approved users");
     }
+    await end();
+    for (const user of [admin, plainUser]) {
+      const stock = await asUser(user, async () => (await one("select count(*)::int c from warehouse_stock")).c);
+      assert.equal(stock, 0, "no inspection, no organization: no warehouse data");
+    }
+    const plainMedicines = await asUser(plainUser, async () => (await one("select count(*)::int c from medicines")).c);
+    assert.equal(plainMedicines, 0, "an account outside any approved organization reads no catalogue");
   });
 
   test("users cannot call the fulfilment functions directly", async () => {
