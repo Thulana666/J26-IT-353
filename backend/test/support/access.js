@@ -19,11 +19,26 @@ const ORG_TYPE = {
 
 // role: an organization role above, "main_admin", "super_admin", or "user"
 // (an account in no organization). state overrides the computed state, for
-// example "inactive" or "pending".
-function accessFor(role, { userId = "user-1", pharmacyId = IDS.pharmacy, warehouseId = IDS.warehouse, deliveryOrgId = IDS.delivery, state } = {}) {
+// example "inactive" or "pending". inspecting: an organization type; gives the
+// Main Admin an open inspection session for that test organization.
+function accessFor(
+  role,
+  { userId = "user-1", pharmacyId = IDS.pharmacy, warehouseId = IDS.warehouse, deliveryOrgId = IDS.delivery, state, inspecting } = {}
+) {
   const base = { userId, email: `${userId}@test.local`, fullName: "Test User", profileStatus: state === "inactive" ? "inactive" : "active", inspection: null };
   if (role === "main_admin" || role === "super_admin") {
-    return { ...base, platformRole: role, state: state ?? "platform", membership: null, organization: null };
+    const inspection = inspecting && {
+      id: `${userId}-inspection`,
+      organizationId: inspecting === "delivery" ? deliveryOrgId : `${inspecting}-org`,
+      organizationName: `Test ${inspecting}`,
+      organizationType: inspecting,
+      reason: "Test inspection",
+      startedAt: "2026-12-13T00:00:00Z",
+      expiresAt: "2026-12-13T01:00:00Z",
+      pharmacyId: inspecting === "pharmacy" ? pharmacyId : null,
+      warehouseId: inspecting === "warehouse" ? warehouseId : null,
+    };
+    return { ...base, platformRole: role, state: state ?? "platform", membership: null, organization: null, inspection: inspection ?? null };
   }
   const type = ORG_TYPE[role];
   if (!type) return { ...base, platformRole: null, state: state ?? "no_organization", membership: null, organization: null };

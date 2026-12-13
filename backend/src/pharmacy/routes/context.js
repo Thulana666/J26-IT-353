@@ -37,7 +37,9 @@ router.get("/", async (req, res) => {
       role: user.role,
       isActive: user.isActive,
       isAdmin: false,
-      isManager: user.isManager,
+      // Manager controls are hidden during a read-only Main Admin inspection.
+      isManager: user.isManager && !user.readOnly,
+      readOnly: user.readOnly,
       organization: user.organization,
       canUsePharmacy: user.isPharmacyStaff,
     },

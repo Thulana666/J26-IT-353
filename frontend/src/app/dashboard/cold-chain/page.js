@@ -41,7 +41,7 @@ const outsideLimits = (s) =>
 export default async function ColdChainPage() {
   const [{ profile }, [data, error]] = await Promise.all([getViewer(), safe(coldChainApi("/shipments", { query: { tripStatus: "ready_for_dispatch,allocated,in_transit", limit: 100 } }))]);
   // Admins and warehouse staff start monitoring and manage devices (the backend enforces it too).
-  const canManage = profile?.status === "active" && ["warehouse_staff", "delivery_manager"].includes(profile.role);
+  const canManage = profile?.status === "active" && ["warehouse_staff", "delivery_manager"].includes(profile.role) && !profile.readOnly;
   if (error) {
     return (
       <>

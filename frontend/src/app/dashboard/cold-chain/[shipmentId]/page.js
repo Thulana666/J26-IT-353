@@ -121,7 +121,7 @@ export default async function ColdChainShipmentPage({ params }) {
   const { profile } = await getViewer();
   // Admins and warehouse staff run the trip workflow (the backend enforces it too).
   // The delivery organization's managers allocate and start trips and handle driver issues.
-  const canManage = profile?.status === "active" && profile.role === "delivery_manager";
+  const canManage = profile?.status === "active" && profile.role === "delivery_manager" && !profile.readOnly;
   const allocating = canManage && ["ready_for_dispatch", "allocated"].includes(shipment.trip.status);
   const finished = shipment.trip.status === "delivered";
   const started = finished || shipment.trip.status === "in_transit";

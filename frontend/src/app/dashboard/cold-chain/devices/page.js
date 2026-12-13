@@ -57,7 +57,7 @@ async function loadDevices() {
 export default async function DevicesPage() {
   const { profile } = await getViewer();
   const canView = profile?.status === "active" && MANAGER_ROLES.includes(profile.role);
-  const isAdmin = canView;
+  const isAdmin = canView && !profile.readOnly;
   const title = "Sensor devices";
   const description = "ESP32 loggers and development simulators that send cold-chain readings.";
   const startMonitoring = (

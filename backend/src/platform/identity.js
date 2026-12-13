@@ -26,7 +26,13 @@
 //   isMainAdmin, isSuperAdmin
 //   isAdmin          always false: the old all-access admin role is gone. The
 //                    Main Admin reads an organization only through an
-//                    inspection session (row level security), not this API.
+//                    inspection session.
+//   inspection       the Main Admin's open inspection session, or null. While
+//                    it is open the Main Admin sees the inspected
+//                    organization's workspace as its manager would (the
+//                    organization fields above are set from the session), and
+//                    every request that is not a read is refused (readOnly).
+//   readOnly         true during an inspection
 //   role             legacy role name for code and messages that still use it:
 //                    pharmacy_staff, warehouse_staff, driver, delivery_manager,
 //                    main_admin, super_admin, user
@@ -45,7 +51,25 @@ const STATE_MESSAGES = {
   membership_deactivated: "Your access to this organization was removed.",
 };
 
+// An open inspection session of the Main Admin, as an organization membership:
+// the inspected organization with its manager's view (writes are refused).
+function inspectedOrganization(access) {
+  const s = access.platformRole === "main_admin" ? access.inspection : null;
+  if (!s) return null;
+  return {
+    id: s.organizationId,
+    name: s.organizationName,
+    type: s.organizationType,
+    pharmacyId: s.pharmacyId ?? null,
+    warehouseId: s.warehouseId ?? null,
+  };
+}
+
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 function legacyRole(access) {
+  const inspected = inspectedOrganization(access);
+  if (inspected) return inspected.type === "delivery" ? "delivery_manager" : `${inspected.type}_staff`;
   if (access.state === "platform") return access.platformRole;
   if (access.state !== "active") return "user";
   const role = access.membership.role;
@@ -56,8 +80,9 @@ function legacyRole(access) {
 
 function toUser(access) {
   const usable = access.state === "active" || access.state === "platform";
+  const inspected = inspectedOrganization(access);
   const member = access.state === "active";
-  const org = member ? access.organization : null;
+  const org = member ? access.organization : inspected;
   const type = org?.type;
   return {
     id: access.userId,
@@ -71,15 +96,16 @@ function toUser(access) {
     isSuperAdmin: access.platformRole === "super_admin",
     isAdmin: false,
     organization: org,
-    orgRole: member ? access.membership.role : null,
-    isManager: member && Boolean(access.membership.isManager),
+    orgRole: member ? access.membership.role : inspected ? `${type}_manager` : null,
+    isManager: member ? Boolean(access.membership.isManager) : Boolean(inspected),
     isPharmacyStaff: type === "pharmacy" && Boolean(org.pharmacyId),
     isWarehouseStaff: type === "warehouse" && Boolean(org.warehouseId),
     isDelivery: type === "delivery",
     pharmacyId: type === "pharmacy" ? org.pharmacyId : null,
     warehouseId: type === "warehouse" ? org.warehouseId : null,
     deliveryOrgId: type === "delivery" ? org.id : null,
-    inspection: access.inspection ?? null,
+    inspection: inspected ? access.inspection : null,
+    readOnly: Boolean(inspected),
     role: legacyRole(access),
   };
 }
@@ -99,6 +125,9 @@ async function loadUser(req) {
   if (!access) throw new HttpError(403, "No profile exists for this user");
 
   req.user = toUser(access);
+  if (req.user.readOnly && !READ_METHODS.has(req.method)) {
+    throw new HttpError(403, `You are inspecting ${req.user.organization.name} read-only. End the inspection to make changes.`);
+  }
   // Forwarded as-is when one module hands work to another module's API.
   req.accessToken = match[1];
   return req.user;

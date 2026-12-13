@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { setOrganizationStatusAction, updateMemberAction } from "@/app/dashboard/admin/actions";
+import { startInspectionAction } from "@/app/dashboard/admin/inspection-actions";
 import { MappedStatus } from "@/components/admin/status";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -50,7 +51,7 @@ function Detail({ label, children }) {
 // One organization for the Main Admin: registration details, status with a
 // reason, members (role and status), and its recent audit entries.
 export default async function OrganizationPage({ params }) {
-  await requirePlatformRole("main_admin");
+  const { access } = await requirePlatformRole("main_admin");
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
 
@@ -131,6 +132,36 @@ export default async function OrganizationPage({ params }) {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Inspect this organization</CardTitle>
+          <CardDescription>
+            Opens {org.name}&apos;s workspace as its manager sees it, read-only, while you stay signed in as yourself. The
+            session ends when you end it or after the inspection time set by the Super Admin. Starting and ending are recorded in
+            the audit log with your reason.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {access.inspection?.organizationId === org.id ? (
+            <p className="text-sm text-muted-foreground">You are inspecting this organization. Use the banner to end the inspection.</p>
+          ) : (
+            <ActionForm action={startInspectionAction} submitLabel="Start inspection" pendingLabel="Starting…" resetOnSuccess={false}>
+              <input type="hidden" name="organizationId" value={org.id} />
+              <TextAreaField
+                id="inspection-reason"
+                name="reason"
+                label="Reason"
+                rows={2}
+                required
+                minLength={5}
+                maxLength={1000}
+                hint={access.inspection ? `This ends your inspection of ${access.inspection.organizationName}.` : undefined}
+              />
+            </ActionForm>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

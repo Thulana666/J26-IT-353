@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { isUsable, legacyRole } from "@/lib/access";
+import { activeInspection, isUsable, legacyRole } from "@/lib/access";
 
 // Returns the signed-in user, their profile and their access (my_access()),
 // or redirects: to /login when signed out, to /account/status when the
@@ -31,7 +31,9 @@ export const requireUser = cache(async () => {
   ]);
   if (!isUsable(access)) redirect("/account/status");
 
-  const profile = stored && { ...stored, role: legacyRole(access) };
+  // readOnly: the Main Admin is inspecting an organization; pages hide their
+  // change controls and the backend refuses changes.
+  const profile = stored && { ...stored, role: legacyRole(access), readOnly: Boolean(activeInspection(access)) };
   return { user, profile, access };
 });
 

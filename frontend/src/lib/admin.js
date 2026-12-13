@@ -54,6 +54,10 @@ export const AUDIT_ACTIONS = {
   "member.updated": "Member changed",
   "account.status_changed": "Account status changed",
   "setting.changed": "Platform setting changed",
+  "inspection.started": "Inspection started",
+  "inspection.ended": "Inspection ended",
+  "inspection.expired": "Inspection expired",
+  "inspection.replaced": "Inspection replaced by another",
 };
 
 export const auditActionLabel = (action) => AUDIT_ACTIONS[action] ?? action.replaceAll("_", " ").replaceAll(".", ": ");
