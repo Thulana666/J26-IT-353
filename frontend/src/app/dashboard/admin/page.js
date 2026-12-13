@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClockIcon, HistoryIcon, PillBottleIcon, TruckIcon, UsersIcon, WarehouseIcon } from "lucide-react";
+import { ClockIcon, HistoryIcon, PillBottleIcon, UsersIcon, WarehouseIcon } from "lucide-react";
 import { setOrganizationStatusAction } from "@/app/dashboard/admin/actions";
 import { MappedStatus } from "@/components/admin/status";
 import { EmptyState, ErrorState } from "@/components/app/states";
@@ -8,7 +8,7 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { ActionForm } from "@/components/warehouse/action-form";
 import { TextAreaField } from "@/components/warehouse/fields";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ORGANIZATION_TYPES } from "@/lib/access";
+import { organizationTypeLabel } from "@/lib/access";
 import { ORGANIZATION_STATUS, formatDateTime } from "@/lib/admin";
 import { requirePlatformRole } from "@/lib/auth";
 import { getNavItem } from "@/lib/navigation";
@@ -70,7 +70,6 @@ export default async function RegistrationsPage() {
           />
           {typeCard("pharmacy", "Active pharmacies", PillBottleIcon)}
           {typeCard("warehouse", "Active warehouses", WarehouseIcon)}
-          {typeCard("delivery", "Active delivery organizations", TruckIcon)}
           <StatCard label="Accounts" value={overview.accounts.total} icon={UsersIcon} href="/dashboard/admin/users" hint={`${overview.accounts.withoutOrganization} not in an organization`} />
           <StatCard label="Audit events, last 7 days" value={overview.auditEvents7Days} icon={HistoryIcon} href="/dashboard/admin/audit" />
         </section>
@@ -88,7 +87,7 @@ export default async function RegistrationsPage() {
           {error ? (
             <ErrorState message={error.message} />
           ) : pending.length === 0 ? (
-            <EmptyState title="No registrations waiting">New pharmacy, warehouse and delivery registrations appear here.</EmptyState>
+            <EmptyState title="No registrations waiting">New pharmacy and warehouse registrations appear here.</EmptyState>
           ) : (
             <ul className="grid gap-4">
               {pending.map((org) => (
@@ -101,7 +100,7 @@ export default async function RegistrationsPage() {
                       <MappedStatus map={ORGANIZATION_STATUS} status="pending" />
                     </div>
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-                      <Detail label="Type">{ORGANIZATION_TYPES[org.type]}</Detail>
+                      <Detail label="Type">{organizationTypeLabel(org.type)}</Detail>
                       <Detail label="Registration no.">{org.registration_number || "Not given"}</Detail>
                       <Detail label="Contact">{org.contact_person}</Detail>
                       <Detail label="Email">{org.email}</Detail>

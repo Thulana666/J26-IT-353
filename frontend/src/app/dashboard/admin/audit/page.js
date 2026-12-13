@@ -100,7 +100,7 @@ export default async function AuditPage({ searchParams }) {
               ["Role", e.actor_role ? PLATFORM_ROLES[e.actor_role] ?? e.actor_role : undefined],
               ["Organization", e.organization_id ? orgName.get(e.organization_id) ?? e.organization_id : "Platform"],
               ["Record", `${e.entity_type}${e.entity_id ? ` ${e.entity_id}` : ""}`],
-              ["During inspection", e.inspection_session_id ? "Yes" : undefined],
+              ["During inspection (removed feature)", e.inspection_session_id ? "Yes" : undefined],
             ]}
           />
           <pre className="max-h-96 overflow-auto rounded-lg bg-muted p-3 text-xs">{JSON.stringify(e.details, null, 2)}</pre>

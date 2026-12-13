@@ -13,6 +13,13 @@ Branch: `development`. Commits:
 Detail documents: `phase-2-design.md`, `phase-4-registration.md`,
 `phase-5-workspaces.md`, `phase-6-inspection.md` (this folder).
 
+**Superseded in part by `simplified-roles.md`** (migration
+`20261218000000_simplified_roles.sql`): there is now one platform owner (the
+Super Admin is merged into the Main Admin), delivery is run by the warehouse
+(drivers are warehouse members, no delivery organizations), and inspection
+mode is removed. Sections below that describe the Super Admin, delivery
+organizations or inspection describe the earlier design.
+
 ## 1. Schema and migrations, in order
 
 All migrations are additive: no table, column or row was dropped or renamed.

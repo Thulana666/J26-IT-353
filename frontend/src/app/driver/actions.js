@@ -38,7 +38,7 @@ export async function driverLogin(_previous, formData) {
   const { data: access } = await supabase.rpc("my_access");
   if (access?.state === "inactive") {
     await supabase.auth.signOut();
-    return { error: "Your account is inactive. Please contact your delivery organization.", email };
+    return { error: "Your account is inactive. Please contact your warehouse manager.", email };
   }
   // Staff who sign in here go to their usual dashboard; anyone waiting for
   // approval or a manager sees the status page.

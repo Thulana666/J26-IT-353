@@ -1,5 +1,6 @@
-// Sign-up forms: one schema per organization type, plus a staff account that
-// joins an existing organization. Used by the form (client) and checked again
+// Sign-up forms: one schema per organization type (pharmacy, warehouse), plus
+// a staff account that joins an existing organization (staff and a
+// warehouse's drivers sign up this way; the manager adds them). Used by the form (client) and checked again
 // by the server action before anything is created. The database checks the
 // same limits (organizations table constraints).
 
@@ -56,17 +57,10 @@ export const REGISTRATION_TYPES = {
   },
   warehouse: {
     title: "Warehouse",
-    description: "Store and dispatch medicines to pharmacies, with FEFO and QR tracking.",
+    description: "Store and dispatch medicines to pharmacies, with FEFO and QR tracking, and run your own deliveries.",
     nameLabel: "Warehouse name",
     registrationLabel: "Business registration number",
     schema: passwordsMatch(z.object(organization("warehouse name", "registration number"))),
-  },
-  delivery: {
-    title: "Delivery organization",
-    description: "Carry shipments from warehouses to pharmacies with cold-chain monitoring.",
-    nameLabel: "Organization or service name",
-    registrationLabel: null,
-    schema: passwordsMatch(z.object(organization("organization name", null))),
   },
 };
 

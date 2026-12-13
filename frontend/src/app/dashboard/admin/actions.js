@@ -50,18 +50,3 @@ export async function setUserStatusAction(_state, formData) {
     "/dashboard/admin/users",
   ]);
 }
-
-export async function updateMemberAction(_state, formData) {
-  const membershipId = text(formData, "membershipId");
-  const organizationId = text(formData, "organizationId");
-  const status = text(formData, "status");
-  const reason = text(formData, "reason");
-  if (!["active", "suspended", "deactivated"].includes(status)) return { ok: false, error: "Choose a status." };
-  if (status !== "active" && !reason) return { ok: false, error: "Give a reason for suspending or removing a member." };
-  return run(
-    "admin_update_member",
-    { p_membership: membershipId, p_role: text(formData, "role") || null, p_status: status, p_reason: reason || null },
-    "Member updated.",
-    [`/dashboard/admin/organizations/${organizationId}`, "/dashboard/admin/users"]
-  );
-}

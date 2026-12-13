@@ -5,7 +5,7 @@ import { SelectField, TextField } from "@/components/warehouse/fields";
 import { StatusBadge } from "@/components/warehouse/warehouse-badges";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ORGANIZATION_TYPES } from "@/lib/access";
+import { organizationTypeLabel } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -55,7 +55,7 @@ export default async function MembersPage() {
     <>
       <PageHeader
         title="Members"
-        description={`People who work in ${organization.name} (${ORGANIZATION_TYPES[organization.type]}) and what they may do.`}
+        description={`People who work in ${organization.name} (${organizationTypeLabel(organization.type)}) and what they may do.`}
         mock={false}
       />
       <Card>

@@ -6,7 +6,7 @@ import { ErrorState } from "@/components/app/states";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { SelectField } from "@/components/warehouse/fields";
 import { Card, CardContent } from "@/components/ui/card";
-import { ORGANIZATION_TYPES } from "@/lib/access";
+import { ORGANIZATION_TYPES, organizationTypeLabel } from "@/lib/access";
 import { ORGANIZATION_STATUS, formatDate, toOptions } from "@/lib/admin";
 import { requirePlatformRole } from "@/lib/auth";
 import { getNavItem } from "@/lib/navigation";
@@ -55,7 +55,7 @@ export default async function OrganizationsPage({ searchParams }) {
             {org.name}
           </Link>
         ),
-        type: ORGANIZATION_TYPES[org.type],
+        type: organizationTypeLabel(org.type),
         status: <MappedStatus map={ORGANIZATION_STATUS} status={org.status} />,
         members,
         registered: formatDate(org.created_at),

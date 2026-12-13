@@ -3,11 +3,11 @@
 //
 // GET   /               monitored shipments the user may see (?status=active|ended&test=true|false&limit=),
 //                       each with its newest reading, connection, delivery, open alerts and newest prediction
-// GET   /available      warehouse / delivery manager: shipments in transit that are not monitored yet,
+// GET   /available      warehouse: shipments in transit that are not monitored yet,
 //                       with default limits
-// POST  /               warehouse / delivery manager: start monitoring a shipment
+// POST  /               warehouse: start monitoring a shipment
 // GET   /:id            one monitored shipment (same shape as the list)
-// PATCH /:id            warehouse / delivery manager: device, limits, expected delivery, reading interval;
+// PATCH /:id            warehouse: device, limits, expected delivery, reading interval;
 //                       { monitoringStatus: "ended" } stops accepting new readings
 // GET   /:id/readings   readings oldest first (?from=&to=&limit=, default the newest 1000)
 // GET   /:id/report     trip history: statistics over every reading of the trip and its GPS route
@@ -15,7 +15,7 @@
 // GET   /:id/risk       the newest risk prediction, or null when there is none yet
 //
 // Who sees which shipment: see ../access.js.
-// Trip workflow (delivery manager): ready_for_dispatch -> allocated -> in_transit -> delivered
+// Trip workflow (warehouse manager): ready_for_dispatch -> allocated -> in_transit -> delivered
 // POST  /:id/allocate   { driverId, truckId, deviceId? } assign (or change, before the start) driver, truck
 //                       and sensor device (default: the truck's installed device)
 // POST  /:id/start      start the trip: readings are accepted from now; driver on trip, truck in use
@@ -33,7 +33,6 @@ const {
   requireCarrierManager,
   assertCanSeeShipment,
   scopeShipmentList,
-  soleCarrierId,
 } = require("../access");
 const { userNames } = require("../../pharmacy/store");
 const {
@@ -137,14 +136,7 @@ router.get("/available", requireOperator, async (req, res) => {
     .eq("status", "in_transit")
     .order("dispatched_at", { ascending: false })
     .limit(200);
-  if (user.isWarehouseStaff) {
-    query = query.eq("warehouse_id", user.warehouseId);
-  } else if ((await soleCarrierId()) === user.deliveryOrgId) {
-    // The only carrier also takes shipments that have none yet.
-    query = query.or(`delivery_organization_id.eq.${user.deliveryOrgId},delivery_organization_id.is.null`);
-  } else {
-    query = query.eq("delivery_organization_id", user.deliveryOrgId);
-  }
+  query = query.eq("warehouse_id", user.warehouseId);
   const shipments = unwrap(await query);
   const monitored = shipments.length
     ? unwrap(await supabase.from("cold_chain_shipments").select("shipment_id").in("shipment_id", shipments.map((s) => s.id)))

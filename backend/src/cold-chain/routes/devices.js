@@ -1,7 +1,7 @@
 // /api/cold-chain/devices - sensor devices (ESP32 loggers and the simulator).
 //
-// Devices belong to a delivery organization; its managers do all of this, for
-// their own organization's devices only.
+// Devices belong to a warehouse (it runs its own deliveries); its managers do
+// all of this, for their own warehouse's devices only.
 // GET   /                devices and the shipment each reports for (never the key)
 // POST  /                register a device; the answer holds its key, shown only this once
 // PATCH /:id             name, notes, isActive (a deactivated device is refused)

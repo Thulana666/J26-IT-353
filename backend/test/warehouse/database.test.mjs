@@ -276,10 +276,10 @@ describe("staff warehouse assignment", () => {
 });
 
 describe("row level security", () => {
-  test("warehouse tables are readable by the warehouse's members, and the Main Admin while inspecting", async () => {
+  test("warehouse tables are readable by the warehouse's members, not by the platform owner", async () => {
     const whOrg = (await one("select organization_id from warehouses where id = $1", [WH])).organization_id;
     const end = await inspect(db, admin, whOrg);
-    for (const [user, expectRows] of [[whStaff, true], [admin, true], [colStaff, false]]) {
+    for (const [user, expectRows] of [[whStaff, true], [admin, false], [colStaff, false]]) {
       const counts = await asUser(user, async () => ({
         stock: (await one("select count(*)::int c from warehouse_stock")).c,
         movements: (await one("select count(*)::int c from inventory_movements")).c,
@@ -291,12 +291,12 @@ describe("row level security", () => {
       assert.equal(counts.movements > 0, expectRows);
       assert.equal(counts.fulfilments > 0, expectRows);
       assert.equal(counts.view > 0, expectRows);
-      assert.ok(counts.medicines > 0, "shared medicines stay readable for approved users");
+      if (user !== admin) assert.ok(counts.medicines > 0, "shared medicines stay readable for approved users");
     }
     await end();
     for (const user of [admin, plainUser]) {
       const stock = await asUser(user, async () => (await one("select count(*)::int c from warehouse_stock")).c);
-      assert.equal(stock, 0, "no inspection, no organization: no warehouse data");
+      assert.equal(stock, 0, "no organization: no warehouse data");
     }
     const plainMedicines = await asUser(plainUser, async () => (await one("select count(*)::int c from medicines")).c);
     assert.equal(plainMedicines, 0, "an account outside any approved organization reads no catalogue");

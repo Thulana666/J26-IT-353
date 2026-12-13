@@ -20,11 +20,19 @@ grant usage on schema public to anon, authenticated, service_role;
 create publication supabase_realtime;
 `;
 
-export async function createDatabase({ seeds = ["sample_warehouse.sql", "sample_pharmacy.sql", "sample_articles.sql"] } = {}) {
+// before: a migration file name; that migration and the later ones are not
+// applied (run them with the returned migrate()), for tests of a migration's
+// data changes.
+export async function createDatabase({ seeds = ["sample_warehouse.sql", "sample_pharmacy.sql", "sample_articles.sql"], before } = {}) {
   const db = new PGlite();
   await db.exec(SUPABASE_STUBS);
   const dir = path.join(ROOT, "supabase/migrations");
-  for (const file of fs.readdirSync(dir).sort()) await db.exec(fs.readFileSync(path.join(dir, file), "utf8"));
+  const files = fs.readdirSync(dir).sort();
+  const migrate = async (file) => db.exec(fs.readFileSync(path.join(dir, file), "utf8"));
+  for (const file of files) {
+    if (before && file >= before) break;
+    await migrate(file);
+  }
   for (const file of seeds) await db.exec(fs.readFileSync(path.join(ROOT, "supabase/seed", file), "utf8"));
 
   const one = async (sql, params) => (await db.query(sql, params)).rows[0];
@@ -51,5 +59,5 @@ export async function createDatabase({ seeds = ["sample_warehouse.sql", "sample_
     }
   }
 
-  return { db, one, all, asUser, asRole };
+  return { db, one, all, asUser, asRole, migrate };
 }

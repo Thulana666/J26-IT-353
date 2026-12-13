@@ -6,7 +6,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 
 // Top bar: sidebar toggle, breadcrumb, then alerts, theme and account on the
 // right. `alerts` is the (streamed) alerts menu, or nothing.
-const PLATFORM_ROLE_LABELS = { main_admin: "Main Admin", super_admin: "Super Admin" };
+const PLATFORM_ROLE_LABELS = { main_admin: "Main Admin" };
 
 export function SiteHeader({ profile, access, email, alerts = null }) {
   return (

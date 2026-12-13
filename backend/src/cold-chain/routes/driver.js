@@ -1,5 +1,5 @@
-// /api/cold-chain/driver - the Driver Portal (delivery operators of an active
-// delivery organization, whose account is linked to one of its drivers).
+// /api/cold-chain/driver - the Driver Portal (members of an active warehouse
+// with the Driver role, whose account is linked to one of its drivers).
 //
 // The signed-in account must be an active driver account linked to a driver
 // record (cold_chain_drivers.profile_id). Every query is filtered by that

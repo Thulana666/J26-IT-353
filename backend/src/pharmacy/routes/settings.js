@@ -43,7 +43,7 @@ router.get("/", async (req, res) => {
   const stockedIds = new Set(stocked.map((r) => r.medicine_id));
   res.json({
     pharmacy: toPharmacy(req.pharmacy),
-    canEditProfile: req.user.isManager && !req.user.readOnly,
+    canEditProfile: req.user.isManager,
     warehouses,
     products: medicines
       .map((m) => ({

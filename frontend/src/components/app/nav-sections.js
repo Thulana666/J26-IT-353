@@ -67,14 +67,8 @@ export const NAV_SECTIONS = [
       },
       { label: "Users", href: "/dashboard/admin/users", icon: Users },
       { label: "Audit log", href: "/dashboard/admin/audit", icon: History },
-    ],
-  },
-  {
-    id: "platform",
-    title: "Platform",
-    items: [
-      { label: "Overview", href: "/dashboard/platform", icon: BarChart3 },
-      { label: "Settings", href: "/dashboard/platform/settings", icon: Settings },
+      { label: "Platform totals", href: "/dashboard/platform", icon: BarChart3 },
+      { label: "Platform settings", href: "/dashboard/platform/settings", icon: Settings },
     ],
   },
   {

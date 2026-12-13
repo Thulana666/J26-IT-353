@@ -17,20 +17,17 @@ export const metadata = {
 
 const STATUSES = Object.keys(ORGANIZATION_STATUS);
 
+// The platform's own event intelligence only: the owner sees no figures from
+// pharmacies' or warehouses' operations.
 const ACTIVITY = [
-  ["purchaseOrders30Days", "Pharmacy orders, last 30 days"],
-  ["shipmentsInTransit", "Shipments in transit"],
-  ["shipmentsReceived30Days", "Shipments received, last 30 days"],
-  ["sales30Days", "Pharmacy sales, last 30 days"],
-  ["openColdChainAlerts", "Open cold-chain alerts"],
   ["activeEvents", "Active health and supply events"],
   ["articles30Days", "News articles collected, last 30 days"],
 ];
 
-// Super Admin home: platform totals from platform_overview(). Counts only;
-// the Super Admin cannot open any organization's records.
+// The platform owner's totals from platform_overview(): organizations,
+// accounts and memberships by role. Counts only; no organization's records.
 export default async function PlatformOverviewPage() {
-  await requirePlatformRole("super_admin");
+  await requirePlatformRole("main_admin");
   const page = getNavItem("/dashboard/platform");
   const supabase = await createClient();
   const { data: o, error } = await supabase.rpc("platform_overview");
@@ -128,11 +125,11 @@ export default async function PlatformOverviewPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Activity across the platform</CardTitle>
-          <CardDescription>Totals of all organizations together.</CardDescription>
+          <CardTitle>Event intelligence</CardTitle>
+          <CardDescription>The platform&apos;s shared news and event analysis.</CardDescription>
         </CardHeader>
         <CardContent>
-          <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
+          <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             {ACTIVITY.map(([key, label]) => (
               <div key={key} className="flex items-baseline justify-between gap-4 border-b pb-2">
                 <dt className="text-muted-foreground">{label}</dt>

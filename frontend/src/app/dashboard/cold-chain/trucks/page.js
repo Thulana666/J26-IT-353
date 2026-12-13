@@ -36,7 +36,7 @@ function TruckStats({ trucks }) {
 
 export default async function TrucksPage() {
   const { profile } = await getViewer();
-  const canManage = profile?.status === "active" && profile.role === "delivery_manager";
+  const canManage = profile?.status === "active" && profile.role === "warehouse_manager";
   const title = "Trucks";
   const description = "Trucks for cold-chain trips: refrigeration range, installed sensor and availability.";
   if (!canManage) {

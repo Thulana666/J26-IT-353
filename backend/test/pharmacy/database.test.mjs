@@ -552,16 +552,14 @@ describe("row level security", () => {
     });
   });
 
-  test("plain users see no pharmacy data; the Main Admin sees one pharmacy's data only while inspecting it", async () => {
+  test("plain users and the platform owner see no pharmacy data, even with an inspection session row", async () => {
     await asUser(plainUser, async () => {
       for (const t of ["pharmacies", "sales", "purchase_orders", "pharmacy_inventory", "audit_logs"]) assert.equal(await count(t), 0, t);
     });
     await asUser(admin, async () => assert.equal(await count("sales"), 0));
     const colOrg = (await one("select organization_id from pharmacies where id = $1", [COL])).organization_id;
     const end = await inspect(db, admin, colOrg);
-    await asUser(admin, async () =>
-      assert.deepEqual((await all("select distinct pharmacy_id from sales")).map((r) => r.pharmacy_id), [COL])
-    );
+    await asUser(admin, async () => assert.equal(await count("sales"), 0));
     await end();
     await asUser(admin, async () => assert.equal(await count("sales"), 0));
   });

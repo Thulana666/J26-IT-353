@@ -380,16 +380,16 @@ describe("user routes", () => {
   });
 
   // role: an organization role, "main_admin" or "user"; the shipment goes from
-  // warehouse IDS.warehouse to monitorPharmacy, carried by IDS.delivery.
-  function userWorld({ role, pharmacyId = PH1, warehouseId = IDS.warehouse, deliveryOrgId = IDS.delivery, monitorPharmacy = PH1 }) {
+  // warehouse IDS.warehouse to monitorPharmacy, carried by the warehouse's organization.
+  function userWorld({ role, pharmacyId = PH1, warehouseId = IDS.warehouse, warehouseOrgId = IDS.warehouseOrg, monitorPharmacy = PH1 }) {
     log.length = 0;
     supabase.auth.getClaims = async () => ({ data: { claims: { sub: "user-1" } }, error: null });
     respond = (q) => {
-      if (q.table === "rpc:user_access") return { data: accessFor(role, { pharmacyId, warehouseId, deliveryOrgId }), error: null };
+      if (q.table === "rpc:user_access") return { data: accessFor(role, { pharmacyId, warehouseId, warehouseOrgId }), error: null };
       // Pharmacies a warehouse supplies (read when warehouse staff sign in).
       if (["pharmacies", "purchase_orders", "return_requests", "shipments"].includes(q.table) && !q.single) return { data: [], error: null };
       if (q.table === "shipments" && q.single) {
-        return { data: { id: SHIPMENT_ID, pharmacy_id: monitorPharmacy, warehouse_id: IDS.warehouse, delivery_organization_id: IDS.delivery }, error: null };
+        return { data: { id: SHIPMENT_ID, pharmacy_id: monitorPharmacy, warehouse_id: IDS.warehouse, delivery_organization_id: IDS.warehouseOrg }, error: null };
       }
       if (q.table === "cold_chain_shipments") return { data: monitorRow(monitorPharmacy), error: null };
       if (q.table === "cold_chain_latest_readings") {
@@ -438,21 +438,21 @@ describe("user routes", () => {
     assert.equal(JSON.stringify(body).includes("key_hash"), false);
   });
 
-  test("other pharmacies, warehouses and carriers get 404; the sending warehouse and the carrier's manager see it", async () => {
+  test("other pharmacies and warehouses get 404; the sending warehouse's staff and manager see it", async () => {
     userWorld({ role: "pharmacy_staff", pharmacyId: PH2 });
     const other = await asUser(`/shipments/${SHIPMENT_ID}`);
     assert.deepEqual([other.status, other.body.error], [404, "Monitored shipment not found"]);
     userWorld({ role: "warehouse_staff", warehouseId: PH2 });
     assert.equal((await asUser(`/shipments/${SHIPMENT_ID}`)).status, 404);
-    userWorld({ role: "delivery_manager", deliveryOrgId: PH2 });
+    userWorld({ role: "warehouse_manager", warehouseId: PH2, warehouseOrgId: PH2 });
     assert.equal((await asUser(`/shipments/${SHIPMENT_ID}`)).status, 404);
     userWorld({ role: "warehouse_staff" });
     assert.equal((await asUser(`/shipments/${SHIPMENT_ID}`)).status, 200);
-    userWorld({ role: "delivery_manager" });
+    userWorld({ role: "warehouse_manager" });
     assert.equal((await asUser(`/shipments/${SHIPMENT_ID}`)).status, 200);
   });
 
-  test("the Main Admin, delivery operators and accounts without an organization cannot use the monitoring API", async () => {
+  test("the platform owner, drivers and accounts without an organization cannot use the monitoring API", async () => {
     for (const role of ["main_admin", "delivery_operator", "user"]) {
       userWorld({ role });
       assert.equal((await asUser(`/shipments/${SHIPMENT_ID}`)).status, 403, role);
@@ -465,8 +465,8 @@ describe("user routes", () => {
     assert.equal((await asUser("/devices", { method: "POST", body: { deviceCode: "ESP32-002" } })).status, 403);
     userWorld({ role: "warehouse_staff" });
     const device = await asUser("/devices", { method: "POST", body: { deviceCode: "ESP32-002" } });
-    assert.deepEqual([device.status, device.body.error], [403, "Only a delivery manager can do this"]);
-    assert.equal((await asUser(`/shipments/${SHIPMENT_ID}/allocate`, { method: "POST", body: {} })).status, 403, "trips are allocated by the carrier");
+    assert.deepEqual([device.status, device.body.error], [403, "Only a warehouse manager can do this"]);
+    assert.equal((await asUser(`/shipments/${SHIPMENT_ID}/allocate`, { method: "POST", body: {} })).status, 403, "trips are allocated by the warehouse manager");
     userWorld({ role: "user" });
     assert.equal((await asUser(`/shipments/${SHIPMENT_ID}`)).status, 403);
   });

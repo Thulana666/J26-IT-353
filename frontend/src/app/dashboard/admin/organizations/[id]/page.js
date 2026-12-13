@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { setOrganizationStatusAction, updateMemberAction } from "@/app/dashboard/admin/actions";
-import { startInspectionAction } from "@/app/dashboard/admin/inspection-actions";
+import { setOrganizationStatusAction } from "@/app/dashboard/admin/actions";
 import { MappedStatus } from "@/components/admin/status";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ActionForm } from "@/components/warehouse/action-form";
-import { SelectField, TextAreaField, TextField } from "@/components/warehouse/fields";
+import { SelectField, TextAreaField } from "@/components/warehouse/fields";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ORGANIZATION_TYPES } from "@/lib/access";
+import { organizationTypeLabel } from "@/lib/access";
 import {
   MEMBER_STATUS,
   ORGANIZATION_STATUS,
@@ -17,7 +16,6 @@ import {
   auditActionLabel,
   auditSummary,
   formatDateTime,
-  toOptions,
 } from "@/lib/admin";
 import { requirePlatformRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -51,7 +49,7 @@ function Detail({ label, children }) {
 // One organization for the Main Admin: registration details, status with a
 // reason, members (role and status), and its recent audit entries.
 export default async function OrganizationPage({ params }) {
-  const { access } = await requirePlatformRole("main_admin");
+  await requirePlatformRole("main_admin");
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
 
@@ -75,13 +73,12 @@ export default async function OrganizationPage({ params }) {
       .limit(20),
   ]);
   const names = await actorNames(supabase, [org.approved_by, org.status_changed_by, ...(audit ?? []).map((a) => a.actor_id)]);
-  const roleOptions = (roles ?? []).map((r) => ({ value: r.role, label: r.label }));
-  const roleLabel = new Map(roleOptions.map((r) => [r.value, r.label]));
+  const roleLabel = new Map((roles ?? []).map((r) => [r.role, r.label]));
   const statusOptions = (NEXT_STATUSES[org.status] ?? []).map((value) => ({ value, label: STATUS_ACTIONS[value] }));
 
   return (
     <>
-      <PageHeader title={org.name} description={`${ORGANIZATION_TYPES[org.type]} organization`} mock={false}>
+      <PageHeader title={org.name} description={`${organizationTypeLabel(org.type)} organization`} mock={false}>
         <MappedStatus map={ORGANIZATION_STATUS} status={org.status} />
       </PageHeader>
 
@@ -135,38 +132,15 @@ export default async function OrganizationPage({ params }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Inspect this organization</CardTitle>
-          <CardDescription>
-            Opens {org.name}&apos;s workspace as its manager sees it, read-only, while you stay signed in as yourself. The
-            session ends when you end it or after the inspection time set by the Super Admin. Starting and ending are recorded in
-            the audit log with your reason.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {access.inspection?.organizationId === org.id ? (
-            <p className="text-sm text-muted-foreground">You are inspecting this organization. Use the banner to end the inspection.</p>
-          ) : (
-            <ActionForm action={startInspectionAction} submitLabel="Start inspection" pendingLabel="Starting…" resetOnSuccess={false}>
-              <input type="hidden" name="organizationId" value={org.id} />
-              <TextAreaField
-                id="inspection-reason"
-                name="reason"
-                label="Reason"
-                rows={2}
-                required
-                minLength={5}
-                maxLength={1000}
-                hint={access.inspection ? `This ends your inspection of ${access.inspection.organizationName}.` : undefined}
-              />
-            </ActionForm>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
           <CardTitle>Members</CardTitle>
-          <CardDescription>Change a member&apos;s role or status. Suspending or removing a member needs a reason for the audit log.</CardDescription>
+          <CardDescription>
+            Who belongs to {org.name}. The organization&apos;s own managers add members and change their roles. To block an account,
+            use{" "}
+            <Link href="/dashboard/admin/users" className="font-medium text-foreground underline-offset-4 hover:underline">
+              Users
+            </Link>
+            .
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {membersError ? (
@@ -178,8 +152,8 @@ export default async function OrganizationPage({ params }) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Account</TableHead>
+                  <TableHead>Role</TableHead>
                   <TableHead>Access</TableHead>
-                  <TableHead>Change</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -189,20 +163,9 @@ export default async function OrganizationPage({ params }) {
                       <div className="font-medium">{m.profile?.full_name || m.profile?.email}</div>
                       <div className="text-xs text-muted-foreground">{m.profile?.email}</div>
                     </TableCell>
+                    <TableCell>{roleLabel.get(m.role) ?? m.role}</TableCell>
                     <TableCell>
-                      <div>{roleLabel.get(m.role) ?? m.role}</div>
                       <MappedStatus map={MEMBER_STATUS} status={m.status} />
-                    </TableCell>
-                    <TableCell className="min-w-72">
-                      <ActionForm action={updateMemberAction} submitLabel="Save" variant="outline" resetOnSuccess={false}>
-                        <input type="hidden" name="membershipId" value={m.id} />
-                        <input type="hidden" name="organizationId" value={org.id} />
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <SelectField id={`role-${m.id}`} name="role" label="Role" options={roleOptions} defaultValue={m.role} />
-                          <SelectField id={`status-${m.id}`} name="status" label="Status" options={toOptions(MEMBER_STATUS)} defaultValue={m.status} />
-                        </div>
-                        <TextField id={`reason-${m.id}`} name="reason" label="Reason" placeholder="Needed to suspend or remove" />
-                      </ActionForm>
                     </TableCell>
                   </TableRow>
                 ))}

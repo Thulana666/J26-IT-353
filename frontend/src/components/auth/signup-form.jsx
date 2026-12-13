@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeftIcon, BadgeAlertIcon, Loader2, MailCheckIcon, PillIcon, TruckIcon, WarehouseIcon } from "lucide-react";
+import { ArrowLeftIcon, BadgeAlertIcon, Loader2, MailCheckIcon, PillIcon, WarehouseIcon } from "lucide-react";
 import { register } from "@/app/signup/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { MIN_PASSWORD_LENGTH, REGISTRATION_TYPES, emptyValues, joinSchema } from "@/lib/registration";
 
-const ICONS = { pharmacy: PillIcon, warehouse: WarehouseIcon, delivery: TruckIcon };
+const ICONS = { pharmacy: PillIcon, warehouse: WarehouseIcon };
 
 const signInLink = (
   <p className="text-center text-sm text-muted-foreground">
@@ -52,7 +52,7 @@ function TypeChoice({ onChoose }) {
           );
         })}
         <p className="pt-2 text-sm text-muted-foreground">
-          Joining a team that is already registered?{" "}
+          Staff member or driver joining a registered pharmacy or warehouse?{" "}
           <button type="button" onClick={() => onChoose("join")} className="font-medium text-foreground underline-offset-4 hover:underline">
             Create a staff account
           </button>

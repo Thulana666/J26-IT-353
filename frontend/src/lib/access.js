@@ -10,24 +10,16 @@ export const USABLE_STATES = ["active", "platform"];
 
 export const isUsable = (access) => USABLE_STATES.includes(access?.state);
 
-// The Main Admin's open inspection session, or null. While it is open the
-// Main Admin sees the inspected organization's workspace, read-only.
-export const activeInspection = (access) => (access?.platformRole === "main_admin" ? access.inspection ?? null : null);
-
-// Role name the existing pages and navigation still check:
-// pharmacy_staff, warehouse_staff, driver, delivery_manager, main_admin,
-// super_admin, or user (no access). During an inspection: the inspected
-// organization's workspace (as backend/src/platform/identity.js).
+// Role name the pages and navigation check: pharmacy_staff (pharmacy
+// managers and staff), warehouse_manager, warehouse_staff, driver (a
+// warehouse's Driver, who uses the Driver Portal only), main_admin (the
+// platform owner), or user (no access).
 export function legacyRole(access) {
-  const inspection = activeInspection(access);
-  if (inspection) {
-    return inspection.organizationType === "delivery" ? "delivery_manager" : `${inspection.organizationType}_staff`;
-  }
   if (access?.state === "platform") return access.platformRole;
   if (access?.state !== "active") return "user";
-  const role = access.membership.role;
+  const { role, isManager } = access.membership;
   if (role === "delivery_operator") return "driver";
-  if (role === "delivery_manager") return "delivery_manager";
+  if (access.organization.type === "warehouse" && isManager) return "warehouse_manager";
   return `${access.organization.type}_staff`;
 }
 
@@ -36,11 +28,16 @@ export function homeFor(access) {
   return access?.membership?.role === "delivery_operator" ? "/driver/dashboard" : "/dashboard";
 }
 
+// Organization types that can register. Delivery is run by the warehouse
+// (drivers are warehouse members); "delivery" remains only on old, deactivated
+// organizations.
 export const ORGANIZATION_TYPES = {
   pharmacy: "Pharmacy",
   warehouse: "Warehouse",
-  delivery: "Delivery organization",
 };
+
+export const organizationTypeLabel = (type) =>
+  ORGANIZATION_TYPES[type] ?? (type === "delivery" ? "Delivery (retired, merged into a warehouse)" : type);
 
 // Copy for the status page.
 export const STATE_COPY = {

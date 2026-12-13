@@ -11,7 +11,7 @@ import { REGISTRATION_TYPES, joinSchema } from "@/lib/registration";
 // membership in the same transaction as the account: if any step fails,
 // nothing is created. Nobody can register as an administrator.
 //
-// type: "pharmacy" | "warehouse" | "delivery" | "join"
+// type: "pharmacy" | "warehouse" | "join"
 // Returns { error, fields? } on failure; redirects on success.
 export async function register(type, input) {
   const schema = type === "join" ? joinSchema : REGISTRATION_TYPES[type]?.schema;

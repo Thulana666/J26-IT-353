@@ -4,10 +4,10 @@
 // (PGlite) with minimal Supabase stubs, then signs in as users of:
 //   Pharmacy A (SAMPLE-PH-COL) and Pharmacy B (SAMPLE-PH-KDY), each with a
 //   manager and a staff member; the warehouse that supplies both (SAMPLE-CMB),
-//   manager and staff; delivery organization D1 (carries the shipment to A),
-//   manager and a driver; delivery organization D2 (carries the shipment to B),
-//   manager; a pending pharmacy organization; the Main Admin; the Super Admin;
-//   an account with no organization; and a signed-out (anon) request.
+//   manager, staff and two drivers (the warehouse runs its own deliveries, each
+//   driver has one trip); a second warehouse W2 with its own manager and fleet;
+//   a pending pharmacy organization; the Main Admin (platform owner); an
+//   account with no organization; and a signed-out (anon) request.
 //
 // Each organization row is created by the migrations' triggers when the seeds
 // insert pharmacies and warehouses, exactly as on the live database.
@@ -87,8 +87,7 @@ before(async () => {
   ({ id: PH_A, organization_id: ORG.A } = await one("select id, organization_id from pharmacies where code = 'SAMPLE-PH-COL'"));
   ({ id: PH_B, organization_id: ORG.B } = await one("select id, organization_id from pharmacies where code = 'SAMPLE-PH-KDY'"));
   ({ id: WH, organization_id: ORG.W } = await one("select id, organization_id from warehouses where code = 'SAMPLE-CMB'"));
-  ORG.D1 = (await one("select id from organizations where type = 'delivery' and name = 'PharmaTwin Research Delivery'")).id;
-  ORG.D2 = (await one("insert into organizations (name, type, status, approved_at) values ('Test Courier Two', 'delivery', 'active', now()) returning id")).id;
+  ORG.W2 = (await one("insert into warehouses (code, name) values ('TEST-W2', 'Second Warehouse') returning organization_id")).organization_id;
   ORG.P = (await one("insert into organizations (name, type, status) values ('Pending Pharmacy', 'pharmacy', 'pending') returning id")).id;
   await db.query("insert into pharmacies (code, name, organization_id) values ('TEST-PENDING', 'Pending Pharmacy', $1)", [ORG.P]);
 
@@ -98,18 +97,16 @@ before(async () => {
   U.bStaff = await member("b.staff@test", ORG.B, "pharmacy_staff");
   U.wManager = await member("w.manager@test", ORG.W, "warehouse_manager");
   U.wStaff = await member("w.staff@test", ORG.W, "warehouse_staff");
-  U.d1Manager = await member("d1.manager@test", ORG.D1, "delivery_manager");
-  U.d1Driver = await member("d1.driver@test", ORG.D1, "delivery_operator");
-  U.d1Driver2 = await member("d1.driver2@test", ORG.D1, "delivery_operator");
-  U.d2Manager = await member("d2.manager@test", ORG.D2, "delivery_manager");
+  U.driver1 = await member("w.driver1@test", ORG.W, "delivery_operator");
+  U.driver2 = await member("w.driver2@test", ORG.W, "delivery_operator");
+  U.driver3 = await member("w.driver3@test", ORG.W, "delivery_operator");
+  U.w2Manager = await member("w2.manager@test", ORG.W2, "warehouse_manager");
   U.pending = await member("pending@test", ORG.P, "pharmacy_manager");
   U.mainAdmin = await account("main.admin@test");
-  U.superAdmin = await account("super.admin@test");
   U.nobody = await account("nobody@test");
   await db.query("update profiles set platform_role = 'main_admin' where id = $1", [U.mainAdmin]);
-  await db.query("update profiles set platform_role = 'super_admin' where id = $1", [U.superAdmin]);
 
-  // Fleet of each carrier.
+  // Fleet: two drivers, trucks and devices of the warehouse; one set of W2.
   const fleet = async (org, n) => ({
     device: (await one("insert into cold_chain_devices (device_code, key_hash, organization_id) values ($1, repeat('a', 64), $2) returning id", [`ESP32-T${n}`, org])).id,
     driver: (await one(
@@ -121,9 +118,11 @@ before(async () => {
       [`WP-T${n}`, org]
     )).id,
   });
-  const f1 = await fleet(ORG.D1, 1);
-  const f2 = await fleet(ORG.D2, 2);
-  await db.query("update cold_chain_drivers set profile_id = $1 where id = $2", [U.d1Driver, f1.driver]);
+  const f1 = await fleet(ORG.W, 1);
+  const f2 = await fleet(ORG.W, 2);
+  await fleet(ORG.W2, 3);
+  await db.query("update cold_chain_drivers set profile_id = $1 where id = $2", [U.driver1, f1.driver]);
+  await db.query("update cold_chain_drivers set profile_id = $1 where id = $2", [U.driver2, f2.driver]);
 
   // One shipment to each pharmacy, monitored and on the road.
   const dispatch = async (pharmacy, medicine) => {
@@ -157,11 +156,12 @@ before(async () => {
 });
 
 describe("organizations created by the migrations", () => {
-  test("every pharmacy and warehouse has an organization of its own type; the monitored shipments have carriers", async () => {
+  test("every pharmacy and warehouse has an organization of its own type; the warehouse carries its shipments", async () => {
     assert.equal(await count("pharmacies p join organizations o on o.id = p.organization_id", "o.type <> 'pharmacy'"), 0);
     assert.equal(await count("warehouses w join organizations o on o.id = w.organization_id", "o.type <> 'warehouse'"), 0);
-    assert.equal((await one("select delivery_organization_id d from shipments where id = $1", [shipA])).d, ORG.D1);
-    assert.equal((await one("select delivery_organization_id d from shipments where id = $1", [shipB])).d, ORG.D2);
+    assert.equal((await one("select delivery_organization_id d from shipments where id = $1", [shipA])).d, ORG.W);
+    assert.equal((await one("select delivery_organization_id d from shipments where id = $1", [shipB])).d, ORG.W);
+    assert.equal(await count("organizations", "type = 'delivery' and status <> 'deactivated'"), 0, "no active delivery organization");
   });
 });
 
@@ -241,58 +241,60 @@ describe("pharmacies cannot see warehouse rack allocation", () => {
       for (const t of ["pharmacy_inventory", "sales", "sale_items", "stock_movements", "pharmacy_demand_forecasts", "reorder_recommendations"]) {
         assert.equal(await count(t), 0, t);
       }
-      assert.equal(await count("cold_chain_drivers"), 0, "no driver personal data");
+      assert.equal(await count("cold_chain_drivers"), 0, "staff read no driver personal data");
     });
   });
 });
 
-describe("delivery users see only assigned shipments and no inventory", () => {
+describe("drivers see only their assigned trips and no inventory", () => {
   const NO_INVENTORY = [
     "shipment_items", "pharmacy_inventory", "warehouse_stock", "sales", "purchase_orders", "purchase_order_items",
-    "stock_movements", "inventory_movements", "storage_locations", "return_requests",
+    "stock_movements", "inventory_movements", "storage_locations", "warehouse_zones", "return_requests",
   ];
 
-  test("a delivery manager reads the shipments their organization carries, with monitoring data", async () => {
-    await asUser(U.d1Manager, async () => {
-      assert.deepEqual((await all("select id from shipments")).map((r) => r.id), [shipA]);
-      for (const t of ["cold_chain_shipments", "cold_chain_readings"]) {
-        assert.deepEqual((await all(`select distinct shipment_id from ${t}`)).map((r) => r.shipment_id), [shipA], t);
-      }
-      for (const t of NO_INVENTORY) assert.equal(await count(t), 0, t);
-      assert.equal(await count("cold_chain_drivers"), 1, "own driver register");
-      assert.equal(await count("pharmacies", "id = $1", [PH_A]), 1, "destination pharmacy details");
-      assert.equal(await count("pharmacies", "id = $1", [PH_B]), 0, "not other pharmacies");
+  test("the warehouse manager reads both shipments, their monitoring data and the warehouse's drivers", async () => {
+    await asUser(U.wManager, async () => {
+      const ids = (await all("select id from shipments")).map((r) => r.id);
+      assert.ok(ids.includes(shipA) && ids.includes(shipB));
+      assert.equal(await count("shipments", "warehouse_id is distinct from $1", [WH]), 0, "only its own warehouse's shipments");
+      assert.equal(await count("cold_chain_readings", "shipment_id = any($1)", [[shipA, shipB]]), 2);
+      assert.equal(await count("cold_chain_drivers"), 2, "own driver register");
+      assert.equal(await count("cold_chain_trucks", "organization_id = $1", [ORG.W2]), 0);
     });
   });
 
-  test("the other carrier's manager reads only its own shipment and fleet", async () => {
-    await asUser(U.d2Manager, async () => {
-      assert.deepEqual((await all("select id from shipments")).map((r) => r.id), [shipB]);
-      assert.equal(await count("cold_chain_readings", "shipment_id = $1", [shipA]), 0);
+  test("another warehouse reads none of them", async () => {
+    await asUser(U.w2Manager, async () => {
+      assert.equal(await count("shipments"), 0);
+      assert.equal(await count("cold_chain_readings"), 0);
       assert.equal(await count("cold_chain_drivers"), 1);
-      assert.equal(await count("cold_chain_trucks", "organization_id = $1", [ORG.D1]), 0);
+      assert.equal(await count("cold_chain_trucks", "organization_id = $1", [ORG.W]), 0);
+      assert.equal(await count("warehouse_stock"), 0);
     });
   });
 
-  test("a driver reads only their own trip; another driver of the same carrier reads none", async () => {
-    await asUser(U.d1Driver, async () => {
+  test("a driver reads only their own trip and no inventory; a driver with no trip reads none", async () => {
+    await asUser(U.driver1, async () => {
       assert.deepEqual((await all("select shipment_id from cold_chain_shipments")).map((r) => r.shipment_id), [shipA]);
-      assert.equal(await count("cold_chain_readings"), 1);
+      assert.deepEqual((await all("select distinct shipment_id from cold_chain_readings")).map((r) => r.shipment_id), [shipA]);
       for (const t of NO_INVENTORY) assert.equal(await count(t), 0, t);
       assert.equal(await count("cold_chain_drivers"), 1, "own driver record only");
     });
-    await asUser(U.d1Driver2, async () => {
+    await asUser(U.driver2, async () => {
+      assert.deepEqual((await all("select id from shipments")).map((r) => r.id), [shipB]);
+    });
+    await asUser(U.driver3, async () => {
       assert.equal(await count("shipments"), 0);
       assert.equal(await count("cold_chain_readings"), 0);
       assert.equal(await count("cold_chain_drivers"), 0);
     });
   });
 
-  test("fleet must belong to the shipment's carrier", async () => {
-    const d2Driver = (await one("select id from cold_chain_drivers where organization_id = $1", [ORG.D2])).id;
+  test("fleet must belong to the shipment's warehouse", async () => {
+    const otherDriver = (await one("select id from cold_chain_drivers where organization_id = $1", [ORG.W2])).id;
     await assert.rejects(
-      db.query("update cold_chain_shipments set driver_id = $1 where shipment_id = $2", [d2Driver, shipA]),
-      /belongs to another delivery organization/
+      db.query("update cold_chain_shipments set driver_id = $1 where shipment_id = $2", [otherDriver, shipA]),
+      /belongs to another warehouse/
     );
   });
 });
@@ -319,9 +321,9 @@ describe("staff cannot do manager-only actions", () => {
     });
   });
 
-  test("delivery operators cannot read the driver register; managers can", async () => {
-    await asUser(U.d1Driver, async () => assert.equal(await count("cold_chain_drivers", "profile_id is distinct from $1", [U.d1Driver]), 0));
-    await asUser(U.d1Manager, async () => assert.equal(await count("cold_chain_drivers"), 1));
+  test("drivers cannot read the driver register; the warehouse manager can", async () => {
+    await asUser(U.driver1, async () => assert.equal(await count("cold_chain_drivers", "profile_id is distinct from $1", [U.driver1]), 0));
+    await asUser(U.wManager, async () => assert.equal(await count("cold_chain_drivers"), 2));
   });
 
   test("neither staff nor managers can add members or change roles directly", async () => {
@@ -391,43 +393,22 @@ describe("pending and suspended organizations", () => {
 });
 
 describe("platform administrators", () => {
-  test("the Main Admin manages accounts but reads no workspace data without an inspection session", async () => {
+  test("the platform owner reads organizations and accounts but no workspace data", async () => {
     await asUser(U.mainAdmin, async () => {
-      assert.ok((await count("organizations")) >= 6);
-      assert.ok((await count("profiles")) >= 14);
+      assert.ok((await count("organizations")) >= 5);
+      assert.ok((await count("profiles")) >= 12);
       assert.ok((await count("organization_memberships")) >= 11);
       for (const t of ["pharmacy_inventory", "sales", "warehouse_stock", "shipments", "cold_chain_readings", "cold_chain_drivers"]) {
         assert.equal(await count(t), 0, t);
       }
+      assert.equal(await count("audit_logs", "module <> 'platform'"), 0, "no operational audit entries");
     });
   });
 
-  test("an inspection session opens one organization, read-only, until it ends or expires", async () => {
-    const session = (await one(
-      "insert into admin_inspection_sessions (admin_id, organization_id, reason) values ($1, $2, 'Isolation test') returning id",
-      [U.mainAdmin, ORG.A]
-    )).id;
-    await asUser(U.mainAdmin, async () => {
-      assert.ok((await count("pharmacy_inventory", "pharmacy_id = $1", [PH_A])) > 0);
-      assert.equal(await count("pharmacy_inventory", "pharmacy_id = $1", [PH_B]), 0);
-      assert.equal(await count("warehouse_stock"), 0);
-      await denied(db.query("update pharmacy_inventory set quantity_on_hand = 0 where pharmacy_id = $1", [PH_A]));
-      await denied(db.query("update admin_inspection_sessions set expires_at = now() + interval '8 hours'"));
-    });
-    // Expired: the time passed without ending the session.
-    await db.query("update admin_inspection_sessions set started_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' where id = $1", [session]);
+  test("an inspection session row grants nothing", async () => {
+    await db.query("insert into admin_inspection_sessions (admin_id, organization_id, reason) values ($1, $2, 'Isolation test')", [U.mainAdmin, ORG.A]);
     await asUser(U.mainAdmin, async () => assert.equal(await count("pharmacy_inventory"), 0));
-    await db.query("update admin_inspection_sessions set ended_at = now(), end_reason = 'expired' where id = $1", [session]);
-  });
-
-  test("the Super Admin reads organizations for statistics, not accounts or operations", async () => {
-    await asUser(U.superAdmin, async () => {
-      assert.ok((await count("organizations")) >= 6);
-      assert.equal(await count("profiles"), 1, "own profile only");
-      for (const t of ["pharmacy_inventory", "sales", "warehouse_stock", "shipments", "audit_logs", "organization_memberships"]) {
-        assert.equal(await count(t), 0, t);
-      }
-    });
+    await db.query("update admin_inspection_sessions set ended_at = now(), end_reason = 'ended' where ended_at is null");
   });
 
   test("an account in no organization reads nothing", async () => {

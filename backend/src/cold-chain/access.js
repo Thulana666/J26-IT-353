@@ -5,44 +5,43 @@
 //   pharmacy staff     shipments to their pharmacy
 //   warehouse staff    shipments from their warehouse; they start monitoring
 //                      when they dispatch (the warehouse hand-off)
-//   delivery manager   shipments their organization carries; drivers, trucks
-//                      and devices of their organization; trip allocation and
-//                      start
-//   delivery operator  the Driver Portal only (routes/driver.js)
+//   warehouse manager  also the warehouse's drivers, trucks and devices, trip
+//                      allocation and start (the warehouse runs its own
+//                      deliveries)
+//   driver             a warehouse member with the Driver role: the Driver
+//                      Portal only (routes/driver.js)
 
 const supabase = require("../config/supabase");
 const { HttpError, unwrap } = require("./errors");
 
 const NONE = "00000000-0000-0000-0000-000000000000";
 
-const isCarrierManager = (user) => Boolean(user?.isDelivery && user.isManager);
+const isCarrierManager = (user) => Boolean(user?.isWarehouseStaff && user.isManager);
 
 function refuse(user, message) {
   if (user && !user.isActive) return new HttpError(403, user.stateMessage ?? "Your account is inactive");
   return new HttpError(403, message);
 }
 
-// Monitoring lists, details, alerts: pharmacy, warehouse, delivery managers.
+// Monitoring lists, details, alerts: pharmacy and warehouse staff.
 function requireViewer(req, _res, next) {
   const { user } = req;
-  if (!(user?.isPharmacyStaff || user?.isWarehouseStaff || isCarrierManager(user))) {
+  if (!(user?.isPharmacyStaff || user?.isWarehouseStaff)) {
     throw refuse(user, "Your role does not allow this");
   }
   next();
 }
 
-// Monitoring settings and driver issues: the sending warehouse or the carrier.
+// Monitoring settings and driver issues: the sending warehouse.
 function requireOperator(req, _res, next) {
   const { user } = req;
-  if (!(user?.isWarehouseStaff || isCarrierManager(user))) {
-    throw refuse(user, "Only the warehouse or the delivery organization can do this");
-  }
+  if (!user?.isWarehouseStaff) throw refuse(user, "Only the warehouse can do this");
   next();
 }
 
-// Fleet, devices, trip allocation and start: the carrier's managers.
+// Fleet, devices, trip allocation and start: the warehouse's managers.
 function requireCarrierManager(req, _res, next) {
-  if (!isCarrierManager(req.user)) throw refuse(req.user, "Only a delivery manager can do this");
+  if (!isCarrierManager(req.user)) throw refuse(req.user, "Only a warehouse manager can do this");
   next();
 }
 
@@ -56,15 +55,6 @@ async function shipmentParties(shipmentId) {
   );
 }
 
-// The only active delivery organization, when there is exactly one: shipments
-// without a carrier go to it (as the database's sole_delivery_organization()).
-async function soleCarrierId() {
-  const rows = unwrap(
-    await supabase.from("organizations").select("id").eq("type", "delivery").eq("status", "active").limit(2)
-  );
-  return rows.length === 1 ? rows[0].id : null;
-}
-
 // Throws 404 unless the user may see the shipment.
 async function assertCanSeeShipment(req, shipmentId, what = "Monitored shipment") {
   const { user } = req;
@@ -72,10 +62,7 @@ async function assertCanSeeShipment(req, shipmentId, what = "Monitored shipment"
   const visible =
     parties &&
     ((user.isPharmacyStaff && parties.pharmacy_id === user.pharmacyId) ||
-      (user.isWarehouseStaff && parties.warehouse_id === user.warehouseId) ||
-      (user.isDelivery &&
-        (parties.delivery_organization_id === user.deliveryOrgId ||
-          (!parties.delivery_organization_id && (await soleCarrierId()) === user.deliveryOrgId))));
+      (user.isWarehouseStaff && parties.warehouse_id === user.warehouseId));
   if (!visible) throw new HttpError(404, `${what} not found`);
   return parties;
 }
@@ -86,13 +73,12 @@ async function assertCanSeeShipment(req, shipmentId, what = "Monitored shipment"
 function scopeShipmentList(req, select) {
   const { user } = req;
   if (user.isPharmacyStaff) return { select, apply: (q) => q.eq("pharmacy_id", user.pharmacyId) };
-  const scoped = `${select}, scope:shipments!inner(warehouse_id, delivery_organization_id)`;
+  const scoped = `${select}, scope:shipments!inner(warehouse_id)`;
   if (user.isWarehouseStaff) return { select: scoped, apply: (q) => q.eq("scope.warehouse_id", user.warehouseId) };
-  if (user.isDelivery) return { select: scoped, apply: (q) => q.eq("scope.delivery_organization_id", user.deliveryOrgId) };
   return { select, apply: (q) => q.eq("pharmacy_id", NONE) };
 }
 
-// Fleet rows (drivers, trucks, devices) must belong to the manager's organization.
+// Fleet rows (drivers, trucks, devices) must belong to the manager's warehouse organization.
 async function assertOwnFleet(req, table, rowId, what) {
   const row = unwrap(await supabase.from(table).select("organization_id").eq("id", rowId).maybeSingle());
   if (!row || row.organization_id !== req.user.deliveryOrgId) throw new HttpError(404, `${what} not found`);
@@ -103,7 +89,6 @@ module.exports = {
   requireOperator,
   requireCarrierManager,
   shipmentParties,
-  soleCarrierId,
   assertCanSeeShipment,
   scopeShipmentList,
   assertOwnFleet,

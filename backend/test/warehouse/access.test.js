@@ -25,7 +25,6 @@ const ACCESS = {
   user: accessFor("user", { userId: "u-user" }),
   inactiveWarehouse: accessFor("warehouse_staff", { userId: "u-off", state: "inactive" }),
   otherWarehouse: accessFor("warehouse_staff", { userId: "u-wh2", warehouseId: OTHER_WAREHOUSE }),
-  inspecting: accessFor("main_admin", { userId: "u-inspect", inspecting: "warehouse" }),
 };
 const byId = new Map(Object.values(ACCESS).map((a) => [a.userId, a]));
 
@@ -130,14 +129,9 @@ describe("warehouse API access by role", () => {
     assert.notEqual((await call("/medicines", { token: "admin", method: "POST", body: { name: "X" } })).status, 403);
   });
 
-  test("the Main Admin inspecting the warehouse reads its records only, and changes nothing", async () => {
-    assert.equal((await call("/warehouse/orders", { token: "inspecting" })).status, 200);
-    assert.equal((await call(`/warehouse/inventory?warehouseId=${OTHER_WAREHOUSE}`, { token: "inspecting" })).status, 404);
-    const zone = { warehouseId: W, code: "Z9", name: "Zone 9", storageType: "ambient" };
-    const { status, body } = await call("/warehouse/storage/zones", { token: "inspecting", method: "POST", body: zone });
-    assert.equal(status, 403);
-    assert.match(body.error, /read-only/);
-    assert.equal((await call("/warehouse/qr/resolve", { token: "inspecting", method: "POST", body: { payload: "x" } })).status, 403);
+  test("the platform owner reads no warehouse records", async () => {
+    assert.equal((await call("/warehouse/orders", { token: "admin" })).status, 403);
+    assert.equal((await call("/warehouse/inventory", { token: "admin" })).status, 403);
   });
 
   test("the legacy staff list is closed: members are managed by organization managers", async () => {

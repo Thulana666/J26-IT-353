@@ -5,7 +5,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { ORGANIZATION_TYPES, STATE_COPY, homeFor, isUsable } from "@/lib/access";
+import { STATE_COPY, homeFor, isUsable, organizationTypeLabel } from "@/lib/access";
 import { requireSignedIn } from "@/lib/auth";
 
 export const metadata = {
@@ -41,7 +41,7 @@ export default async function AccountStatusPage() {
                 <dt className="text-muted-foreground">Organization</dt>
                 <dd className="font-medium">{organization.name}</dd>
                 <dt className="text-muted-foreground">Type</dt>
-                <dd>{ORGANIZATION_TYPES[organization.type] ?? organization.type}</dd>
+                <dd>{organizationTypeLabel(organization.type)}</dd>
               </>
             )}
             <dt className="text-muted-foreground">Signed in as</dt>

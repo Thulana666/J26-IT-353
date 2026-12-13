@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { ActionForm } from "@/components/warehouse/action-form";
 import { SelectField, TextAreaField } from "@/components/warehouse/fields";
 import { Card, CardContent } from "@/components/ui/card";
-import { ORGANIZATION_TYPES } from "@/lib/access";
+import { organizationTypeLabel } from "@/lib/access";
 import { ACCOUNT_STATUS, MEMBER_STATUS, ORGANIZATION_STATUS, PLATFORM_ROLES, formatDate, toOptions } from "@/lib/admin";
 import { requirePlatformRole } from "@/lib/auth";
 import { getNavItem } from "@/lib/navigation";
@@ -101,7 +101,7 @@ export default async function UsersPage({ searchParams }) {
                     "Not in an organization"
                   ),
                 ],
-                ["Organization type", org ? ORGANIZATION_TYPES[org.type] : undefined],
+                ["Organization type", org ? organizationTypeLabel(org.type) : undefined],
                 ["Organization status", org ? <MappedStatus key="os" map={ORGANIZATION_STATUS} status={org.status} /> : undefined],
                 ["Role", membership ? roleLabel.get(membership.role) ?? membership.role : undefined],
                 ["Membership", membership ? <MappedStatus key="ms" map={MEMBER_STATUS} status={membership.status} /> : undefined],

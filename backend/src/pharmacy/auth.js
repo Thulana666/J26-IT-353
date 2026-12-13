@@ -9,9 +9,8 @@
 //   pharmacy manager  also the pharmacy profile and stock corrections
 //   warehouse staff   order fulfilment, discrepancy reports and returns of the
 //                     pharmacies their warehouse supplies
-//   Main Admin        the shared product catalogue (routes/admin.js); a
-//                     pharmacy's data only through an inspection session in
-//                     row level security, not this API
+//   Main Admin        the shared product catalogue (routes/admin.js); never a
+//                     pharmacy's own data
 
 const supabase = require("../config/supabase");
 const { HttpError, unwrap } = require("./errors");
@@ -42,7 +41,6 @@ const CHECKS = {
   pharmacy_staff: (user) => user.isPharmacyStaff,
   warehouse_staff: (user) => user.isWarehouseStaff,
   pharmacy_manager: (user) => user.isPharmacyStaff && user.isManager,
-  delivery_manager: (user) => user.isDelivery && user.isManager,
   main_admin: (user) => user.isMainAdmin,
 };
 

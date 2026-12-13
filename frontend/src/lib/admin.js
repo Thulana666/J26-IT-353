@@ -1,4 +1,4 @@
-// Labels and tones for the platform consoles (Main Admin and Super Admin).
+// Labels and tones for the platform console (the Main Admin, platform owner).
 
 export const ORGANIZATION_STATUS = {
   pending: ["Pending approval", "warning"],
@@ -20,7 +20,7 @@ export const MEMBER_STATUS = {
   deactivated: ["Removed", "neutral"],
 };
 
-export const PLATFORM_ROLES = { main_admin: "Main Admin", super_admin: "Super Admin" };
+export const PLATFORM_ROLES = { main_admin: "Main Admin" };
 
 export const SETTING_LABELS = {
   registration_requires_approval: "New organizations need approval",
@@ -50,6 +50,7 @@ export function formatDate(value) {
 export const AUDIT_ACTIONS = {
   "organization.registered": "Organization registered",
   "organization.status_changed": "Organization status changed",
+  "organization.merged": "Delivery organization merged into a warehouse",
   "member.added": "Member added",
   "member.updated": "Member changed",
   "account.status_changed": "Account status changed",

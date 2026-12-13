@@ -28,9 +28,7 @@ const U = {};
 before(async () => {
   ({ db, one, all, asUser, asRole } = await createDatabase());
   U.mainAdmin = await signUp("main@test.local");
-  U.superAdmin = await signUp("super@test.local");
   await db.query("update profiles set platform_role = 'main_admin' where id = $1", [U.mainAdmin]);
-  await db.query("update profiles set platform_role = 'super_admin' where id = $1", [U.superAdmin]);
 });
 
 describe("registration on the sign-up page", () => {
@@ -51,19 +49,17 @@ describe("registration on the sign-up page", () => {
     U.pharmacyOrg = org.id;
   });
 
-  test("warehouse and delivery registrations; a warehouse gets its warehouse record", async () => {
+  test("a warehouse registration gets its warehouse record; delivery organizations cannot register", async () => {
     U.warehouseManager = await register("wh.manager@test.local", "warehouse");
-    U.deliveryManager = await register("dl.manager@test.local", "delivery");
     const w = await access(U.warehouseManager);
-    const d = await access(U.deliveryManager);
     assert.ok(w.organization.warehouseId);
-    assert.deepEqual([d.organization.type, d.membership.role, d.organization.pharmacyId, d.organization.warehouseId], ["delivery", "delivery_manager", null, null]);
+    assert.equal(w.membership.role, "warehouse_manager");
     U.warehouseOrg = w.organization.id;
-    U.deliveryOrg = d.organization.id;
+    await assert.rejects(register("dl.manager@test.local", "delivery"), /Choose a pharmacy or warehouse/);
   });
 
   test("a failed registration creates nothing, not even the account", async () => {
-    await assert.rejects(signUp("bad.type@test.local", { registration: { type: "super_admin", name: "Nope" } }), /Choose a pharmacy, warehouse or delivery/);
+    await assert.rejects(signUp("bad.type@test.local", { registration: { type: "super_admin", name: "Nope" } }), /Choose a pharmacy or warehouse/);
     await assert.rejects(signUp("bad.name@test.local", { registration: { type: "pharmacy", name: "x" } }), /organizations_name_check/);
     assert.equal((await one("select count(*)::int c from auth.users where email like 'bad.%'")).c, 0);
     assert.equal((await one("select count(*)::int c from profiles where email like 'bad.%'")).c, 0);
@@ -88,7 +84,7 @@ describe("registration on the sign-up page", () => {
   test("with approval turned off, a new organization starts active", async () => {
     await db.query("update platform_settings set value = 'false' where key = 'registration_requires_approval'");
     try {
-      const id = await register("instant@test.local", "delivery");
+      const id = await register("instant@test.local", "warehouse");
       const a = await access(id);
       assert.equal(a.state, "active");
       assert.ok((await one("select approved_at from organizations where id = $1", [a.organization.id])).approved_at);
@@ -109,7 +105,7 @@ describe("access summary", () => {
 
 describe("Main Admin approval", () => {
   test("only the Main Admin approves; approval opens the workspace", async () => {
-    for (const user of [U.pharmacyManager, U.superAdmin, U.warehouseManager]) {
+    for (const user of [U.pharmacyManager, U.warehouseManager]) {
       await asUser(user, () => denied(db.query("select public.admin_set_organization_status($1, 'active')", [U.pharmacyOrg])));
     }
     await asUser(U.mainAdmin, () => db.query("select public.admin_set_organization_status($1, 'active')", [U.pharmacyOrg]));
@@ -119,9 +115,7 @@ describe("Main Admin approval", () => {
     await asUser(U.pharmacyManager, async () => assert.ok((await one("select count(*)::int c from medicines")).c > 0));
     const entry = await one("select * from audit_logs where action = 'organization.status_changed' and entity_id = $1", [U.pharmacyOrg]);
     assert.deepEqual([entry.actor_role, entry.details.from, entry.details.to], ["main_admin", "pending", "active"]);
-    for (const org of [U.warehouseOrg, U.deliveryOrg]) {
-      await asUser(U.mainAdmin, () => db.query("select public.admin_set_organization_status($1, 'active')", [org]));
-    }
+    await asUser(U.mainAdmin, () => db.query("select public.admin_set_organization_status($1, 'active')", [U.warehouseOrg]));
   });
 
   test("rejection and suspension need a reason, shown on the status page; only pending registrations can be rejected", async () => {
@@ -137,7 +131,7 @@ describe("Main Admin approval", () => {
   });
 
   test("suspending an account blocks it; nobody changes their own account", async () => {
-    const id = await register("suspend.me@test.local", "delivery");
+    const id = await register("suspend.me@test.local", "pharmacy");
     await asUser(U.mainAdmin, async () => {
       await db.query("select public.admin_set_user_status($1, 'suspended', 'Shared password')", [id]);
       await assert.rejects(db.query("select public.admin_set_user_status($1, 'inactive')", [U.mainAdmin]), /your own account/);
@@ -183,6 +177,22 @@ describe("organization managers manage their members", () => {
     assert.deepEqual(entries.map((e) => e.action).slice(-2), ["member.added", "member.updated"]);
   });
 
+  test("a warehouse manager adds a driver, who reads none of the warehouse's stock", async () => {
+    const driver = await signUp("driver@test.local", { full_name: "New Driver" });
+    await asUser(U.warehouseManager, () => db.query("select public.org_add_member('driver@test.local', 'delivery_operator')"));
+    const a = await access(driver);
+    assert.deepEqual([a.state, a.membership.role, a.membership.roleLabel, a.organization.type], ["active", "delivery_operator", "Driver", "warehouse"]);
+    await asUser(driver, async () => {
+      for (const t of ["warehouses", "warehouse_zones", "warehouse_stock", "inventory_movements", "purchase_orders"]) {
+        assert.equal((await one(`select count(*)::int c from ${t}`)).c, 0, t);
+      }
+      assert.equal((await one("select public.is_warehouse_staff() s")).s, false);
+    });
+    await asUser(U.pharmacyManager, () =>
+      assert.rejects(db.query("select public.org_add_member('staff2@test.local', 'delivery_operator')"), /does not belong to this organization type/)
+    );
+  });
+
   test("members of a pending organization's manager cannot be managed until approval", async () => {
     const id = await register("pending.manager@test.local", "warehouse");
     await asUser(id, () => denied(db.query("select public.org_add_member('staff2@test.local', 'warehouse_staff')")));
@@ -190,9 +200,9 @@ describe("organization managers manage their members", () => {
 });
 
 describe("platform settings", () => {
-  test("only the Super Admin changes settings, with checked values", async () => {
-    await asUser(U.mainAdmin, () => denied(db.query("select public.set_platform_setting('registration_requires_approval', 'false')")));
-    await asUser(U.superAdmin, async () => {
+  test("only the Main Admin (platform owner) changes settings, with checked values", async () => {
+    await asUser(U.pharmacyManager, () => denied(db.query("select public.set_platform_setting('registration_requires_approval', 'false')")));
+    await asUser(U.mainAdmin, async () => {
       await assert.rejects(db.query("select public.set_platform_setting('registration_requires_approval', '\"no\"')"), /true or false/);
       await assert.rejects(db.query("select public.set_platform_setting('inspection_session_minutes', '600')"), /between 5 and 480/);
       await db.query("select public.set_platform_setting('inspection_session_minutes', '30')");

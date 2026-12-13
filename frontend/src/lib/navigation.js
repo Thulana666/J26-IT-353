@@ -1,20 +1,19 @@
 // Roles are those derived from the organization membership (lib/access.js).
 const PHARMACY_ROLES = ["pharmacy_staff"];
-// Cold-chain shipments are warehouse -> pharmacy deliveries carried by a
-// delivery organization: all three see them. The warehouse starts monitoring
-// at dispatch; the delivery organization's managers run the fleet, the
-// sensor devices and the trips.
-const COLD_CHAIN_ROLES = ["warehouse_staff", "pharmacy_staff", "delivery_manager"];
-const COLD_CHAIN_START_ROLES = ["warehouse_staff", "delivery_manager"];
-const COLD_CHAIN_MANAGER_ROLES = ["delivery_manager"];
-const WAREHOUSE_ROLES = ["warehouse_staff"];
+// Cold-chain shipments are warehouse -> pharmacy deliveries run by the
+// warehouse itself: both see them. Warehouse staff start monitoring at
+// dispatch; the warehouse's managers run the drivers, trucks, sensor devices
+// and trips. Drivers use the Driver Portal, not the dashboard.
+const COLD_CHAIN_ROLES = ["warehouse_manager", "warehouse_staff", "pharmacy_staff"];
+const COLD_CHAIN_START_ROLES = ["warehouse_manager", "warehouse_staff"];
+const COLD_CHAIN_MANAGER_ROLES = ["warehouse_manager"];
+const WAREHOUSE_ROLES = ["warehouse_manager", "warehouse_staff"];
 // The legacy staff page (profiles.role) is superseded by organization members.
 const NOBODY = [];
-// Platform consoles: the Main Admin reviews registrations and manages
-// organizations and accounts; the Super Admin sees platform totals and
-// settings only.
+// Platform console: the Main Admin (platform owner) reviews registrations,
+// manages organizations and accounts, and sees platform totals and settings.
+// No pharmacy or warehouse records.
 const MAIN_ADMIN = ["main_admin"];
-const SUPER_ADMIN = ["super_admin"];
 
 // Sidebar navigation for the whole dashboard. Each system module is a
 // top-level entry; modules with several pages list them under `items`.
@@ -42,7 +41,7 @@ export const dashboardNav = [
         href: "/dashboard/admin/organizations",
         icon: "pharmacy",
         roles: MAIN_ADMIN,
-        description: "Every pharmacy, warehouse and delivery organization: status, members and history.",
+        description: "Every pharmacy and warehouse: status, members and history.",
       },
       {
         title: "Users",
@@ -56,7 +55,7 @@ export const dashboardNav = [
         href: "/dashboard/admin/audit",
         icon: "history",
         roles: MAIN_ADMIN,
-        description: "Who did what and when, across the platform.",
+        description: "Registrations, approvals, account and setting changes.",
       },
     ],
   },
@@ -70,15 +69,15 @@ export const dashboardNav = [
         title: "Overview",
         href: "/dashboard/platform",
         icon: "chart-column-increasing",
-        roles: SUPER_ADMIN,
+        roles: MAIN_ADMIN,
         description: "Totals across the platform. Counts only: no organization's records.",
       },
       {
         title: "Settings",
         href: "/dashboard/platform/settings",
         icon: "settings",
-        roles: SUPER_ADMIN,
-        description: "Registration approval and inspection session length.",
+        roles: MAIN_ADMIN,
+        description: "Whether new registrations need approval.",
       },
     ],
   },

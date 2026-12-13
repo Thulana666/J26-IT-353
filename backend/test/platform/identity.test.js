@@ -8,27 +8,33 @@ const { toUser } = require("../../src/platform/identity");
 const { accessFor, IDS } = require("../support/access");
 
 describe("toUser", () => {
-  test("the Main Admin without an inspection has no organization", () => {
+  test("the platform owner has no organization and no workspace", () => {
     const user = toUser(accessFor("main_admin"));
     assert.deepEqual(
-      [user.isMainAdmin, user.organization, user.isPharmacyStaff, user.isWarehouseStaff, user.isDelivery, user.readOnly, user.role],
-      [true, null, false, false, false, false, "main_admin"]
+      [user.isMainAdmin, user.organization, user.isPharmacyStaff, user.isWarehouseStaff, user.isDriver, user.deliveryOrgId, user.role],
+      [true, null, false, false, false, null, "main_admin"]
     );
   });
 
-  test("during an inspection the Main Admin sees the organization as its manager, read-only", () => {
-    const pharmacy = toUser(accessFor("main_admin", { inspecting: "pharmacy" }));
-    assert.deepEqual(
-      [pharmacy.isPharmacyStaff, pharmacy.pharmacyId, pharmacy.isManager, pharmacy.orgRole, pharmacy.readOnly, pharmacy.role],
-      [true, IDS.pharmacy, true, "pharmacy_manager", true, "pharmacy_staff"]
-    );
-    const delivery = toUser(accessFor("main_admin", { inspecting: "delivery" }));
-    assert.deepEqual([delivery.isDelivery, delivery.deliveryOrgId, delivery.role], [true, IDS.delivery, "delivery_manager"]);
-  });
-
-  test("an inspection field on any other account is ignored", () => {
-    const access = { ...accessFor("super_admin"), inspection: accessFor("main_admin", { inspecting: "pharmacy" }).inspection };
+  test("an inspection field from an old database is ignored", () => {
+    const access = { ...accessFor("main_admin"), inspection: { organizationId: "x", organizationType: "pharmacy", pharmacyId: IDS.pharmacy } };
     const user = toUser(access);
-    assert.deepEqual([user.organization, user.readOnly, user.inspection], [null, false, null]);
+    assert.deepEqual([user.organization, user.isPharmacyStaff, user.pharmacyId], [null, false, null]);
+  });
+
+  test("a warehouse manager runs the fleet of the warehouse's organization", () => {
+    const user = toUser(accessFor("warehouse_manager"));
+    assert.deepEqual(
+      [user.isWarehouseStaff, user.isManager, user.warehouseId, user.deliveryOrgId, user.isDriver, user.role],
+      [true, true, IDS.warehouse, IDS.warehouseOrg, false, "warehouse_staff"]
+    );
+  });
+
+  test("a warehouse's driver gets the Driver Portal only, not the warehouse workspace", () => {
+    const user = toUser(accessFor("delivery_operator"));
+    assert.deepEqual(
+      [user.isDriver, user.isWarehouseStaff, user.warehouseId, user.deliveryOrgId, user.isManager, user.role],
+      [true, false, null, IDS.warehouseOrg, false, "driver"]
+    );
   });
 });

@@ -266,18 +266,17 @@ describe("row level security", () => {
     assert.deepEqual(await visible(kdyStaff, "cold_chain_risk_predictions"), []);
   });
 
-  test("the sending warehouse reads its shipments; the Main Admin only while inspecting; plain users read none", async () => {
+  test("the sending warehouse reads its shipments; the platform owner and plain users read none", async () => {
     const both = [shipCol, shipKdy].sort();
     for (const table of TABLES) {
       assert.deepEqual(await visible(whStaff, table), both, `${table} for warehouse staff`);
-      assert.deepEqual(await visible(admin, table), [], `${table} for the Main Admin without inspection`);
+      assert.deepEqual(await visible(admin, table), [], `${table} for the platform owner`);
       assert.deepEqual(await visible(plainUser, table), [], `${table} for plain users`);
     }
     const colOrg = (await one("select organization_id from pharmacies where id = $1", [COL])).organization_id;
     const end = await inspect(db, admin, colOrg);
-    for (const table of TABLES) assert.deepEqual(await visible(admin, table), [shipCol], `${table} while inspecting Colombo`);
+    for (const table of TABLES) assert.deepEqual(await visible(admin, table), [], `${table}: an inspection row grants nothing`);
     await end();
-    assert.deepEqual(await visible(admin, "cold_chain_shipments"), [], "access ends with the inspection");
   });
 
   test("devices (key hashes) are not readable from the browser, and nothing is writable", async () => {
@@ -413,16 +412,18 @@ describe("trip workflow", () => {
     assert.equal(s.alerts, 1);
   });
 
-  test("drivers and trucks are visible to their delivery organization only; the functions are backend-only", async () => {
+  test("the driver register is visible to the warehouse's managers, trucks to its members; the functions are backend-only", async () => {
     const count = (user, table) => asUser(user, () => one(`select count(*)::int c from ${table}`)).then((r) => r.c);
     const manager = await makeUser("dispatch@test.local", "user");
     await db.query(
-      "insert into organization_memberships (user_id, organization_id, role) select $1, organization_id, 'delivery_manager' from cold_chain_drivers limit 1",
+      "insert into organization_memberships (user_id, organization_id, role) select $1, organization_id, 'warehouse_manager' from cold_chain_drivers limit 1",
       [manager]
     );
     assert.equal(await count(manager, "cold_chain_drivers"), 3);
     assert.equal(await count(manager, "cold_chain_trucks"), 4);
-    for (const user of [whStaff, admin, colStaff, plainUser]) {
+    assert.equal(await count(whStaff, "cold_chain_drivers"), 0, "staff read no driver personal data");
+    assert.equal(await count(whStaff, "cold_chain_trucks"), 4);
+    for (const user of [admin, colStaff, plainUser]) {
       assert.equal(await count(user, "cold_chain_drivers"), 0);
       assert.equal(await count(user, "cold_chain_trucks"), 0);
     }

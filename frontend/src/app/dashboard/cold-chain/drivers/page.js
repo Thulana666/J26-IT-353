@@ -37,7 +37,7 @@ function DriverStats({ drivers }) {
 
 export default async function DriversPage() {
   const { profile } = await getViewer();
-  const canManage = profile?.status === "active" && profile.role === "delivery_manager";
+  const canManage = profile?.status === "active" && profile.role === "warehouse_manager";
   const title = "Drivers";
   const description = "Drivers for cold-chain trips: contact, licence and availability.";
   if (!canManage) {

@@ -5,7 +5,8 @@
 //   pharmacy_staff  -> pharmacy_staff of the pharmacy's organization
 //   warehouse_staff -> warehouse_staff of the warehouse's organization
 //                      (the first warehouse when none is given)
-//   driver          -> delivery_operator of the active delivery organization
+//   driver          -> delivery_operator (Driver) of the warehouse's organization
+//                      (the first warehouse when none is given)
 //   admin           -> platform role main_admin
 //   user            -> nothing
 //
@@ -29,17 +30,18 @@ export async function linkLegacyRole(db, userId, role, { pharmacyId = null, ware
     );
   } else if (role === "driver") {
     await member(
-      `select $1, id, 'delivery_operator' from public.organizations
-       where type = 'delivery' and status = 'active' order by created_at limit 1`,
-      [userId]
+      `select $1, organization_id, 'delivery_operator' from public.warehouses
+       where id = coalesce($2::uuid, (select id from public.warehouses order by created_at, id limit 1))`,
+      [userId, warehouseId]
     );
   } else if (role === "admin") {
     await db.query("update public.profiles set platform_role = 'main_admin' where id = $1", [userId]);
   }
 }
 
-// Opens a read-only inspection session for a Main Admin (as the Phase 6
-// functions will), and returns a function that ends it.
+// Writes an inspection session row for a Main Admin, and returns a function
+// that ends it. Inspection mode was removed (20261218000000): such a row must
+// grant nothing.
 export async function inspect(db, adminId, organizationId) {
   const { rows } = await db.query(
     "insert into public.admin_inspection_sessions (admin_id, organization_id, reason) values ($1, $2, 'Automated test') returning id",

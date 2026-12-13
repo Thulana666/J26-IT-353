@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { activeInspection, isUsable, legacyRole } from "@/lib/access";
+import { isUsable, legacyRole } from "@/lib/access";
 
 // Returns the signed-in user, their profile and their access (my_access()),
 // or redirects: to /login when signed out, to /account/status when the
@@ -31,9 +31,7 @@ export const requireUser = cache(async () => {
   ]);
   if (!isUsable(access)) redirect("/account/status");
 
-  // readOnly: the Main Admin is inspecting an organization; pages hide their
-  // change controls and the backend refuses changes.
-  const profile = stored && { ...stored, role: legacyRole(access), readOnly: Boolean(activeInspection(access)) };
+  const profile = stored && { ...stored, role: legacyRole(access) };
   return { user, profile, access };
 });
 
@@ -48,7 +46,7 @@ export const requireSignedIn = cache(async () => {
 });
 
 // Platform console pages: the signed-in user must hold this platform role
-// (main_admin or super_admin). Others go back to their dashboard. Row level
+// (main_admin, the platform owner). Others go back to their dashboard. Row level
 // security and the database functions check the role again.
 export async function requirePlatformRole(platformRole) {
   const result = await requireUser();
