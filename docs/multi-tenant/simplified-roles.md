@@ -44,6 +44,20 @@ account to a driver record on Cold Chain > Drivers.
 
 Nothing is dropped. Tables, columns and old rows stay.
 
+## Removing staff
+
+Migration `20261220000000_remove_member.sql` adds `org_remove_member(membership)`.
+A pharmacy or warehouse manager removes a member of their own organization from
+Organization > Members (Remove, with a confirmation). The membership is kept
+with status `deactivated`, so history and the `member.removed` audit entry stay,
+and every access check (which needs an active membership) shuts the person out
+at once. Removing a driver also unlinks their account from the warehouse's
+driver records. Managers cannot remove themselves.
+
+`org_add_member` now accepts a removed person: the same organization reactivates
+the old membership with the chosen role (`member.readded`), and another
+organization can add them as new. Removed members are listed apart on the page.
+
 ## Tests
 
 - `backend/test/platform/simplified-roles.test.mjs` runs the migration on a
