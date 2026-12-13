@@ -104,7 +104,7 @@ function ComplianceBar({ outside, total, outsideClass }) {
   return (
     <span className="flex h-1.5 w-16 shrink-0 gap-0.5" aria-hidden="true">
       {share > 0 && <span className={cn("rounded-full", outsideClass)} style={{ width: `${share * 100}%` }} />}
-      {share < 1 && <span className="flex-1 rounded-full bg-emerald-500/60" />}
+      {share < 1 && <span className="flex-1 rounded-full bg-success/60" />}
     </span>
   );
 }
@@ -116,8 +116,8 @@ const MEASURES = [
     icon: Thermometer,
     unit: "°C",
     limits: (l) => rangeLabel(l.tempMinC, l.tempMaxC, "°C"),
-    outsideClass: "bg-red-500",
-    outsideText: "text-red-400",
+    outsideClass: "bg-destructive",
+    outsideText: "text-destructive",
   },
   {
     key: "humidity",
@@ -125,8 +125,8 @@ const MEASURES = [
     icon: Droplet,
     unit: "%RH",
     limits: (l) => rangeLabel(l.humidityMinPct, l.humidityMaxPct, "%RH"),
-    outsideClass: "bg-amber-400",
-    outsideText: "text-amber-300",
+    outsideClass: "bg-warning",
+    outsideText: "text-warning",
   },
 ];
 

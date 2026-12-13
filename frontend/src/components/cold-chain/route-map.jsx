@@ -28,12 +28,12 @@ export function RouteMap({ route, finished = false, height = 280 }) {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map);
       const points = route.map((p) => [p.latitude, p.longitude]);
-      const path = L.polyline(points, { color: "#2a78d6", weight: 4, opacity: 0.85 }).addTo(map);
+      const path = L.polyline(points, { color: "var(--chart-2)", weight: 4, opacity: 0.85 }).addTo(map);
       const time = (at) => new Date(at).toLocaleString();
-      L.circleMarker(points[0], { radius: 6, color: "#ffffff", weight: 2, fillColor: "#1baf7a", fillOpacity: 1 })
+      L.circleMarker(points[0], { radius: 6, color: "#ffffff", weight: 2, fillColor: "var(--success)", fillOpacity: 1 })
         .bindTooltip(`Start · ${time(route[0].at)}`)
         .addTo(map);
-      L.circleMarker(points.at(-1), { radius: 7, color: "#ffffff", weight: 2, fillColor: "#eb6834", fillOpacity: 1 })
+      L.circleMarker(points.at(-1), { radius: 7, color: "#ffffff", weight: 2, fillColor: "var(--chart-3)", fillOpacity: 1 })
         .bindTooltip(`${finished ? "Final position" : "Latest position"} · ${time(route.at(-1).at)}`)
         .addTo(map);
       map.fitBounds(path.getBounds(), { padding: [24, 24] });
@@ -50,7 +50,7 @@ export function RouteMap({ route, finished = false, height = 280 }) {
     <div className="flex flex-col gap-1.5">
       <div ref={element} style={{ height }} className="z-0 w-full overflow-hidden rounded-lg border" role="img" aria-label="GPS route of the trip" />
       <p className="text-xs text-muted-foreground">
-        <span className="font-medium text-[#1baf7a]">●</span> start · <span className="font-medium text-[#eb6834]">●</span>{" "}
+        <span className="font-medium text-success">●</span> start · <span className="font-medium text-chart-3">●</span>{" "}
         {finished ? "final" : "latest"} position · {route.length} GPS fix(es) shown
       </p>
     </div>

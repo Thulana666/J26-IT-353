@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Bell, PackageCheck, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { IconButton } from "@/components/icon-button";
 import { Button } from "@/components/ui/button";
 import { PharmacySwitcher } from "@/components/pharmacy/pharmacy-switcher";
 import { ToneBadge } from "@/components/pharmacy/badges";
@@ -15,7 +16,7 @@ export function PharmacyToolbar({ context }) {
 
   if (!user.canUsePharmacy) {
     return (
-      <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <div className="rounded-lg border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-foreground">
         {user.role === "warehouse_staff"
           ? "Warehouse dispatch, discrepancy resolution and return reception are handled in the warehouse application."
           : `Your role (${ROLES[user.role] ?? user.role}) has no access to the pharmacy module.`}{" "}
@@ -41,9 +42,9 @@ export function PharmacyToolbar({ context }) {
         {current && (
           <form action="/dashboard/pharmacy/inventory" className="flex items-center gap-1" role="search">
             <Input name="q" placeholder="Search products, batches, barcodes" aria-label="Search inventory" className="h-8 w-64" />
-            <Button type="submit" variant="outline" size="icon-sm" aria-label="Search">
-              <Search size={14} />
-            </Button>
+            <IconButton label="Search" type="submit" variant="outline" size="icon-sm">
+              <Search size={14} aria-hidden="true" />
+            </IconButton>
           </form>
         )}
         {current && (

@@ -1,3 +1,4 @@
+import { CalendarDaysIcon, MapPinIcon, RefreshCwIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { UUID_RE, coldChainApi } from "@/lib/cold-chain/api";
@@ -20,9 +21,6 @@ import {
 } from "@/lib/cold-chain/format";
 import { getViewer, safe } from "@/lib/warehouse/page-data";
 import { WarehouseApiError } from "@/lib/warehouse/api";
-import { CalendarDaysIcon } from "@/components/icons/calendar-days";
-import { MapPinIcon } from "@/components/icons/map-pin";
-import { RefreshCWIcon } from "@/components/icons/refresh-cw";
 import { AlertsList } from "@/components/cold-chain/alerts-list";
 import { MapBadge, TestDataBadge, ToneBadge } from "@/components/cold-chain/badges";
 import { ConditionsPanel, RouteChart } from "@/components/cold-chain/charts";
@@ -225,7 +223,7 @@ export default async function ColdChainShipmentPage({ params }) {
           label="Last updated"
           value={formatAge(s.connection.secondsSinceLastReading)}
           hint={latest ? `${formatDateTime(latest.recordedAt)} · ${CONNECTION[s.connection.status][0]}` : CONNECTION[s.connection.status][0]}
-          icon={RefreshCWIcon}
+          icon={RefreshCwIcon}
         />
         <StatCard
           label="Expected delivery"

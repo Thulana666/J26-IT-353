@@ -1,5 +1,4 @@
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
+import { BadgeAlertIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import styles from "./warehouse.module.css";
 
@@ -7,7 +6,7 @@ import styles from "./warehouse.module.css";
 export function LoadError({ title = "Warehouse data could not be loaded", message }) {
   return (
     <Alert variant="destructive">
-      <AnimatedIcon icon={BadgeAlertIcon} className={styles.alertIcon} />
+      <BadgeAlertIcon size={16} aria-hidden="true" className={styles.alertIcon} />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
     </Alert>

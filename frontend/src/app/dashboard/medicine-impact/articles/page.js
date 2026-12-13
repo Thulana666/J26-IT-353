@@ -1,11 +1,9 @@
+import { BadgeAlertIcon, FileTextIcon } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getArticleProcessingCounts, getArticlesPage } from "@/lib/data";
 import { RELEVANCE_LABELS, formatCountry, formatDate, formatLanguage } from "@/lib/format";
 import { getNavItem } from "@/lib/navigation";
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
-import { FileTextIcon } from "@/components/icons/file-text";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { PagePagination } from "@/components/dashboard/page-pagination";
 import { RefreshArticlesButton } from "@/components/dashboard/refresh-articles-button";
@@ -68,7 +66,7 @@ export default async function ArticlesPage({ searchParams }) {
 
       {loadError ? (
         <Alert variant="destructive">
-          <AnimatedIcon icon={BadgeAlertIcon} className="row-span-2 translate-y-0.5" />
+          <BadgeAlertIcon size={16} aria-hidden="true" className="row-span-2 translate-y-0.5" />
           <AlertTitle>Articles could not be loaded</AlertTitle>
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
@@ -155,7 +153,7 @@ export default async function ArticlesPage({ searchParams }) {
                       <div className="flex flex-col items-start gap-1">
                         <StatusBadge status={article.processingStatus} />
                         {article.needsReview && (
-                          <Badge variant="outline" className="border-amber-500/40 text-amber-500">
+                          <Badge variant="outline" className="border-warning/40 text-warning">
                             Needs review
                           </Badge>
                         )}
@@ -179,10 +177,10 @@ export default async function ArticlesPage({ searchParams }) {
 
 function EmptyState() {
   return (
-    <Card data-animate-icon>
+    <Card>
       <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
         <span className="flex size-12 items-center justify-center rounded-full bg-muted">
-          <AnimatedIcon icon={FileTextIcon} size={22} />
+          <FileTextIcon aria-hidden="true" size={22} />
         </span>
         <div className="space-y-1">
           <p className="font-medium">No articles yet</p>

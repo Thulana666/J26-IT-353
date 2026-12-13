@@ -3,11 +3,11 @@ import { cn } from "@/lib/utils";
 
 // Badge tones for the dark dashboard, matching components/dashboard/status-badges.jsx.
 const TONES = {
-  red: "bg-red-500/15 text-red-400",
-  amber: "bg-amber-500/15 text-amber-300",
-  green: "bg-emerald-500/15 text-emerald-400",
-  blue: "bg-sky-500/15 text-sky-400",
-  violet: "bg-violet-500/15 text-violet-300",
+  red: "bg-destructive/15 text-destructive",
+  amber: "bg-warning/15 text-warning",
+  green: "bg-success/15 text-success",
+  blue: "bg-info/15 text-info",
+  violet: "bg-chart-4/15 text-chart-4",
   gray: "bg-muted text-muted-foreground",
 };
 

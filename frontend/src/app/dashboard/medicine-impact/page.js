@@ -1,11 +1,6 @@
+import { ArrowRightIcon, EarthIcon, FileTextIcon, SyringeIcon, TrendingUpIcon } from "lucide-react";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { ArrowRightIcon } from "@/components/icons/arrow-right";
-import { EarthIcon } from "@/components/icons/earth";
-import { FileTextIcon } from "@/components/icons/file-text";
-import { SyringeIcon } from "@/components/icons/syringe";
-import { TrendingUpIcon } from "@/components/icons/trending-up";
 import { getArticleStats, getEvents, getMedicineImpacts, getForecasts } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { getNavItem } from "@/lib/navigation";
@@ -90,7 +85,7 @@ export default async function MedicineImpactOverviewPage() {
             <CardDescription>Latest events being tracked.</CardDescription>
             <CardAction>
               <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/dashboard/medicine-impact/events" />}>
-                View all <AnimatedIcon icon={ArrowRightIcon} />
+                View all <ArrowRightIcon size={16} aria-hidden="true" />
               </Button>
             </CardAction>
           </CardHeader>
@@ -127,7 +122,7 @@ export default async function MedicineImpactOverviewPage() {
             <CardDescription>Largest expected demand changes.</CardDescription>
             <CardAction>
               <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/dashboard/medicine-impact/analysis" />}>
-                View all <AnimatedIcon icon={ArrowRightIcon} />
+                View all <ArrowRightIcon size={16} aria-hidden="true" />
               </Button>
             </CardAction>
           </CardHeader>

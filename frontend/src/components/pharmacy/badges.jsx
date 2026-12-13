@@ -2,11 +2,11 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const TONES = {
-  red: "border-red-200 bg-red-50 text-red-700",
-  amber: "border-amber-200 bg-amber-50 text-amber-800",
-  green: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  blue: "border-sky-200 bg-sky-50 text-sky-700",
-  violet: "border-violet-200 bg-violet-50 text-violet-700",
+  red: "border-destructive/25 bg-destructive/8 text-destructive",
+  amber: "border-warning/25 bg-warning/8 text-warning",
+  green: "border-success/25 bg-success/8 text-success",
+  blue: "border-info/25 bg-info/8 text-info",
+  violet: "border-chart-4/25 bg-chart-4/8 text-chart-4",
   gray: "border-border bg-muted text-muted-foreground",
 };
 

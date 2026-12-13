@@ -1,5 +1,5 @@
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
+import { BadgeAlertIcon } from "lucide-react";
+import { TONE_NOTE } from "@/components/status-tone";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { packagingLabel, productLabel } from "@/lib/pharmacy/format";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,7 @@ export function RefTag({ children, className }) {
 export function LoadError({ title = "Pharmacy data could not be loaded", message }) {
   return (
     <Alert variant="destructive">
-      <AnimatedIcon icon={BadgeAlertIcon} className="row-span-2 translate-y-0.5" />
+      <BadgeAlertIcon size={16} aria-hidden="true" className="row-span-2 translate-y-0.5" />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
     </Alert>
@@ -35,9 +35,9 @@ export function LoadError({ title = "Pharmacy data could not be loaded", message
 
 export function EmptyState({ title, children, className }) {
   return (
-    <div className={cn("rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground", className)}>
+    <div className={cn("flex flex-col items-center gap-1 rounded-lg border border-dashed px-6 py-8 text-center text-sm text-muted-foreground", className)}>
       <p className="font-medium text-foreground">{title}</p>
-      {children && <div className="mt-1">{children}</div>}
+      {children && <div className="max-w-md">{children}</div>}
     </div>
   );
 }
@@ -45,9 +45,9 @@ export function EmptyState({ title, children, className }) {
 // Explains that figures include synthetic seeded data (never real findings).
 export function DataNote({ children, tone = "violet" }) {
   const tones = {
-    violet: "border-violet-200 bg-violet-50 text-violet-900",
-    amber: "border-amber-200 bg-amber-50 text-amber-900",
-    blue: "border-sky-200 bg-sky-50 text-sky-900",
+    violet: TONE_NOTE.neutral,
+    amber: TONE_NOTE.warning,
+    blue: TONE_NOTE.info,
   };
   return <div className={cn("rounded-lg border px-3 py-2 text-sm", tones[tone])}>{children}</div>;
 }

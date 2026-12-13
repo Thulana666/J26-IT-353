@@ -1,3 +1,4 @@
+import { ActivityIcon, CircleCheckIcon, LayoutGridIcon, RefreshCwIcon } from "lucide-react";
 import Link from "next/link";
 import { coldChainApi } from "@/lib/cold-chain/api";
 import { formatAge } from "@/lib/cold-chain/format";
@@ -7,10 +8,6 @@ import { DeviceCard, FleetSection, StatRow } from "@/components/cold-chain/fleet
 import { FormSheet } from "@/components/cold-chain/form-sheet";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { ActivityIcon } from "@/components/icons/activity";
-import { CircleCheckIcon } from "@/components/icons/circle-check";
-import { LayoutGridIcon } from "@/components/icons/layout-grid";
-import { RefreshCwIcon } from "@/components/icons/refresh-cw";
 import { LoadError } from "@/components/pharmacy/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

@@ -1,14 +1,10 @@
+import { ActivityIcon, BadgeAlertIcon, CalendarDaysIcon, CircleCheckIcon, ShieldCheckIcon } from "lucide-react";
 import { coldChainApi } from "@/lib/cold-chain/api";
 import { formatDuration } from "@/lib/cold-chain/format";
 import { safe } from "@/lib/warehouse/page-data";
 import { HistoryTable } from "@/components/cold-chain/history-table";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { ActivityIcon } from "@/components/icons/activity";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
-import { CalendarDaysIcon } from "@/components/icons/calendar-days";
-import { CircleCheckIcon } from "@/components/icons/circle-check";
-import { ShieldCheckIcon } from "@/components/icons/shield-check";
 import { EmptyState, LoadError } from "@/components/pharmacy/ui";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 

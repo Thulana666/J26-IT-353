@@ -58,8 +58,8 @@ function EntityCard({ children }) {
 }
 
 const TILE_TONES = {
-  sky: "bg-sky-500/10 text-sky-400",
-  violet: "bg-violet-500/10 text-violet-300",
+  sky: "bg-info/10 text-info",
+  violet: "bg-chart-4/10 text-chart-4",
   gray: "bg-muted text-muted-foreground",
 };
 
@@ -306,7 +306,7 @@ export function DeviceCard({ device, truck, isAdmin, now }) {
         <Detail icon={Radio} label="Reporting for">
           {device.activeShipment ? (
             <>
-              <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+              <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
               <Link href={`/dashboard/cold-chain/${device.activeShipment.shipmentId}`} className="font-medium underline-offset-4 hover:underline">
                 {device.activeShipment.shipmentNumber}
               </Link>

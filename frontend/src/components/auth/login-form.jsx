@@ -2,9 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { Loader2 } from "lucide-react";
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
+import { BadgeAlertIcon, Loader2 } from "lucide-react";
 import { login } from "@/app/login/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -33,7 +31,7 @@ export function LoginForm() {
         <form action={formAction} className="grid gap-4">
           {state?.error && (
             <Alert variant="destructive">
-              <AnimatedIcon icon={BadgeAlertIcon} className="translate-y-0.5" />
+              <BadgeAlertIcon size={16} aria-hidden="true" className="translate-y-0.5" />
               <AlertDescription>{state.error}</AlertDescription>
             </Alert>
           )}

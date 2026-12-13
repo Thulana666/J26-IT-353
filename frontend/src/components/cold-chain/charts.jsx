@@ -19,21 +19,20 @@ import {
   useYAxisScale,
 } from "recharts";
 
-// Charts for the cold-chain pages. Colours are the dark-surface steps of the
-// validated palette (checked with the dataviz validator against the card
-// surface #171717): one blue series per chart, the reserved "critical" status
-// colour for readings outside the limits (always with a legend label), and
-// recessive chrome. Text uses theme ink, never the series colour. Every chart
-// has a table of readings on its page.
+// Charts for the cold-chain pages. Colours come from the theme tokens in
+// globals.css, so they follow light and dark mode: one blue series per chart,
+// the reserved "critical" status colour for readings outside the limits
+// (always with a legend label), and recessive chrome. Text uses theme ink,
+// never the series colour. Every chart has a table of readings on its page.
 const C = {
-  series: "#3987e5",
-  critical: "#d03b3b",
-  surface: "#171717",
-  grid: "#2c2c2a",
-  axis: "#383835",
-  muted: "#898781",
-  secondary: "#c3c2b7",
-  band: "rgba(195, 194, 183, 0.13)",
+  series: "var(--chart-2)",
+  critical: "var(--destructive)",
+  surface: "var(--card)",
+  grid: "var(--chart-grid)",
+  axis: "var(--border)",
+  muted: "var(--chart-axis)",
+  secondary: "var(--muted-foreground)",
+  band: "color-mix(in oklch, var(--muted-foreground) 13%, transparent)",
 };
 const AXIS_TICK = { fontSize: 11, fill: C.muted };
 const TIME_ZONE = "Asia/Colombo";

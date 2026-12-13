@@ -1,3 +1,4 @@
+import { ActivityIcon, BadgeAlertIcon, MapPinIcon, RefreshCwIcon } from "lucide-react";
 import Link from "next/link";
 import { coldChainApi } from "@/lib/cold-chain/api";
 import {
@@ -16,10 +17,6 @@ import {
 } from "@/lib/cold-chain/format";
 import { getNavItem } from "@/lib/navigation";
 import { getViewer, safe } from "@/lib/warehouse/page-data";
-import { ActivityIcon } from "@/components/icons/activity";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
-import { MapPinIcon } from "@/components/icons/map-pin";
-import { RefreshCWIcon } from "@/components/icons/refresh-cw";
 import { MapBadge, TestDataBadge } from "@/components/cold-chain/badges";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -100,7 +97,7 @@ export default async function ColdChainPage() {
         />
         <StatCard label="Outside limits now" value={active.filter(outsideLimits).length} hint="newest temperature or humidity reading" icon={ActivityIcon} />
         <StatCard label="Open alerts" value={openAlerts} hint={`${highAlertShipments} shipment(s) with a high alert`} icon={BadgeAlertIcon} />
-        <StatCard label="Connection issues" value={connectionIssues} hint="sensors delayed or offline" icon={RefreshCWIcon} />
+        <StatCard label="Connection issues" value={connectionIssues} hint="sensors delayed or offline" icon={RefreshCwIcon} />
       </div>
 
       <Card>

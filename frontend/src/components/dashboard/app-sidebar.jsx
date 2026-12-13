@@ -1,12 +1,9 @@
 "use client";
 
+import { ChevronRightIcon, MapPinIcon, SyringeIcon } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { ChevronRightIcon } from "@/components/icons/chevron-right";
-import { MapPinIcon } from "@/components/icons/map-pin";
-import { SyringeIcon } from "@/components/icons/syringe";
 import { NavIcon } from "@/components/dashboard/nav-icon";
 import { isActivePath, visibleNav } from "@/lib/navigation";
 import {
@@ -55,12 +52,12 @@ export function AppSidebar({ role = null }) {
               render={<Link href="/" onClick={handleNavigate} />}
             >
               <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <AnimatedIcon icon={SyringeIcon} />
+                <SyringeIcon className="size-4" aria-hidden="true" />
               </span>
               <span className="grid flex-1 text-left leading-tight">
                 <span className="truncate font-semibold">PharmaTwin</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  Intelligent Warehouse
+                  Supply chain digital twin
                 </span>
               </span>
             </SidebarMenuButton>
@@ -70,7 +67,7 @@ export function AppSidebar({ role = null }) {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Platform</SidebarGroupLabel>
+          <SidebarGroupLabel>Modules</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {nav.map((item) =>
@@ -102,8 +99,11 @@ export function AppSidebar({ role = null }) {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Region: Sri Lanka" className="pointer-events-none">
-              <AnimatedIcon icon={MapPinIcon} />
+            <SidebarMenuButton
+              tooltip="Region: Sri Lanka"
+              className="pointer-events-none text-xs text-sidebar-foreground/70"
+            >
+              <MapPinIcon className="size-4" aria-hidden="true" />
               <span>Region: Sri Lanka</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -145,7 +145,7 @@ function NavSection({ item, pathname, onNavigate }) {
           <SidebarMenuAction className="transition-transform data-panel-open:rotate-90" />
         }
       >
-        <AnimatedIcon icon={ChevronRightIcon} />
+        <ChevronRightIcon className="size-4" aria-hidden="true" />
         <span className="sr-only">Toggle {item.title}</span>
       </CollapsibleTrigger>
       <CollapsibleContent>
