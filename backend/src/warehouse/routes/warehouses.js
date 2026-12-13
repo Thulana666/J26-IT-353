@@ -4,7 +4,7 @@ const express = require("express");
 const store = require("../store");
 const { HttpError, unwrap } = require("../errors");
 const { rules, validate, fieldError, toColumns } = require("../validation");
-const { requireAdmin } = require("../auth");
+const { requireWarehouseManager } = require("../auth");
 const { toWarehouse } = require("../mappers");
 const { assertThresholds, DEFAULT_THRESHOLDS } = require("../expiry");
 
@@ -45,16 +45,22 @@ router.get("/", async (_req, res) => {
   res.json({ warehouses: (await store.getWarehouses()).map(toWarehouse) });
 });
 
-router.post("/", requireAdmin, async (req, res) => {
+router.post("/", requireWarehouseManager, async (req, res) => {
   const values = validate(req.body, warehouseSchema(true));
   checkThresholds({ ...DEFAULT_THRESHOLDS, ...values });
   const row = unwrap(
-    await supabase.from("warehouses").insert(toColumns(values, COLUMNS)).select(store.WAREHOUSE_SELECT).single()
+    await supabase
+      .from("warehouses")
+      // A further site of the manager's own organization. The app works in the
+      // organization's first warehouse; more sites are kept for the record.
+      .insert({ ...toColumns(values, COLUMNS), organization_id: req.user.organization.id })
+      .select(store.WAREHOUSE_SELECT)
+      .single()
   );
   res.status(201).json({ warehouse: toWarehouse(row) });
 });
 
-router.patch("/:id", requireAdmin, async (req, res) => {
+router.patch("/:id", requireWarehouseManager, async (req, res) => {
   const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
   const values = validate(req.body, warehouseSchema(false));
   if (Object.keys(values).length === 0) throw new HttpError(400, "Nothing to update");

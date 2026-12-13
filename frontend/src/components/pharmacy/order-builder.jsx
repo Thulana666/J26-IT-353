@@ -6,6 +6,7 @@ import { Trash2 } from "lucide-react";
 import { createOrderAction, rejectRecommendationAction, warehouseStockAction } from "@/app/dashboard/pharmacy/actions";
 import { StatusBadge, ToneBadge } from "@/components/pharmacy/badges";
 import { FormMessage, selectClass } from "@/components/pharmacy/forms";
+import { IconButton } from "@/components/icon-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -129,9 +130,9 @@ export function OrderBuilder({ recommendations, products, warehouseStock }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {!stockInfo ? (
-          <span className="text-amber-800">Warehouse stock could not be checked. It is checked again when you send the order.</span>
+          <span className="text-warning">Warehouse stock could not be checked. It is checked again when you send the order.</span>
         ) : noWarehouse ? (
-          <span className="text-red-700">This pharmacy has no supplying warehouse, so orders cannot be sent. An admin sets it in Settings.</span>
+          <span className="text-destructive">This pharmacy has no supplying warehouse, so orders cannot be sent. An admin sets it in Settings.</span>
         ) : (
           <span className="text-muted-foreground">
             Warehouse stock at {stockInfo.warehouse.name}, checked {formatDateTime(stockInfo.checkedAt)}. Only batches with at least{" "}
@@ -231,7 +232,7 @@ export function OrderBuilder({ recommendations, products, warehouseStock }) {
                       onChange={(e) => update(l.key, { quantity: e.target.value })}
                     />
                     {over && (
-                      <p className="mt-1 text-xs whitespace-normal text-red-700">
+                      <p className="mt-1 text-xs whitespace-normal text-destructive">
                         Only {formatNum(packs)} {packLabel(l.product, packs)} at the warehouse
                       </p>
                     )}
@@ -245,9 +246,9 @@ export function OrderBuilder({ recommendations, products, warehouseStock }) {
                         </Button>
                       )}
                       {!l.rec && (
-                        <Button variant="ghost" size="icon-xs" aria-label="Remove" onClick={() => setLines((c) => c.filter((x) => x.key !== l.key))}>
-                          <Trash2 size={12} />
-                        </Button>
+                        <IconButton label="Remove line" variant="ghost" size="icon-xs" onClick={() => setLines((c) => c.filter((x) => x.key !== l.key))}>
+                          <Trash2 size={12} aria-hidden="true" />
+                        </IconButton>
                       )}
                     </div>
                   </TableCell>
@@ -285,7 +286,7 @@ export function OrderBuilder({ recommendations, products, warehouseStock }) {
         <Input id="order-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
       {short.length > 0 && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-destructive">
           The warehouse does not have enough stock for {short.map((l) => productLabel(l.product)).join(", ")}. Reduce the quantity to send the order.
         </p>
       )}

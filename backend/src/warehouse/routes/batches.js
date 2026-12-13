@@ -4,7 +4,7 @@ const express = require("express");
 const store = require("../store");
 const { HttpError, fromDbError, unwrap } = require("../errors");
 const { rules, validate, fieldError } = require("../validation");
-const { requireAdmin } = require("../auth");
+const { requireWarehouseManager } = require("../auth");
 const { toBatch } = require("../mappers");
 const { todayISO } = require("../dates");
 const { classifyExpiry, thresholdsOf, widestThresholds, EXPIRY_STATUSES } = require("../expiry");
@@ -123,7 +123,7 @@ router.post("/", async (req, res) => {
 });
 
 // PATCH /api/warehouse/batches/:id - status changes (quarantine, recall, release).
-router.patch("/:id", requireAdmin, async (req, res) => {
+router.patch("/:id", requireWarehouseManager, async (req, res) => {
   const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
   const values = validate(req.body, {
     status: rules.oneOf(SETTABLE_BATCH_STATUSES, { required: true }),

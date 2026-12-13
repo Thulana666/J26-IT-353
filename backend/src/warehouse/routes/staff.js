@@ -15,11 +15,11 @@ const express = require("express");
 const { supabase } = require("../store");
 const { HttpError, unwrap } = require("../errors");
 const { rules, validate, fieldError } = require("../validation");
-const { requireAdmin } = require("../auth");
+const { requireMainAdmin } = require("../auth");
 const { audit } = require("../../pharmacy/routes/common");
 
 const router = express.Router();
-router.use(requireAdmin);
+router.use(requireMainAdmin);
 
 const ROLES = ["admin", "warehouse_staff", "pharmacy_staff", "user"];
 const PROFILE_SELECT = "id, email, full_name, role, status, pharmacy_id, warehouse_id, created_at";

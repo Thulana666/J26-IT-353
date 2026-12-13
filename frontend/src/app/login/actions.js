@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { homeFor, isUsable } from "@/lib/access";
 
 export async function login(_prevState, formData) {
   const email = String(formData.get("email") ?? "").trim();
@@ -28,13 +29,9 @@ export async function login(_prevState, formData) {
     return { error: "Invalid email or password.", email };
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("status")
-    .eq("id", data.user.id)
-    .single();
+  const { data: access } = await supabase.rpc("my_access");
 
-  if (profile?.status !== "active") {
+  if (access?.state === "inactive") {
     await supabase.auth.signOut();
     return {
       error: "Your account is inactive. Please contact an administrator.",
@@ -42,7 +39,8 @@ export async function login(_prevState, formData) {
     };
   }
 
-  redirect("/dashboard");
+  // Organizations waiting for approval (or suspended, ...) see the status page.
+  redirect(isUsable(access) ? homeFor(access) : "/account/status");
 }
 
 export async function logout() {

@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 // INGESTION_API_KEY never reaches the browser). Admins only, like other writes.
 export async function refreshArticles() {
   const { profile } = await requireUser();
-  if (profile?.role !== "admin" || profile?.status !== "active") {
+  if (profile?.role !== "main_admin" || profile?.status !== "active") {
     return { ok: false, error: "Only admins can collect articles." };
   }
 
@@ -55,7 +55,7 @@ const summarizeAnalysis = (a) =>
 // AI service). Admins only; bounded to one batch per click.
 export async function analyseArticles() {
   const { profile } = await requireUser();
-  if (profile?.role !== "admin" || profile?.status !== "active") {
+  if (profile?.role !== "main_admin" || profile?.status !== "active") {
     return { ok: false, error: "Only admins can analyse articles." };
   }
 

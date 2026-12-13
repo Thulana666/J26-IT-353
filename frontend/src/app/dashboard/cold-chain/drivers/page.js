@@ -1,3 +1,4 @@
+import { BadgeAlertIcon, CircleCheckIcon, MapPinIcon, ShieldCheckIcon } from "lucide-react";
 import { coldChainApi } from "@/lib/cold-chain/api";
 import { getViewer, safe } from "@/lib/warehouse/page-data";
 import { DRIVER_FORM_NOTE, DriverCard, FleetSection, StatRow } from "@/components/cold-chain/fleet-cards";
@@ -5,10 +6,6 @@ import { DriverForm } from "@/components/cold-chain/fleet-forms";
 import { FormSheet } from "@/components/cold-chain/form-sheet";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
-import { CircleCheckIcon } from "@/components/icons/circle-check";
-import { MapPinIcon } from "@/components/icons/map-pin";
-import { ShieldCheckIcon } from "@/components/icons/shield-check";
 import { LoadError } from "@/components/pharmacy/ui";
 
 export const metadata = { title: "Drivers | PharmaTwin" };
@@ -40,7 +37,7 @@ function DriverStats({ drivers }) {
 
 export default async function DriversPage() {
   const { profile } = await getViewer();
-  const canManage = profile?.status === "active" && ["admin", "warehouse_staff"].includes(profile.role);
+  const canManage = profile?.status === "active" && profile.role === "warehouse_manager";
   const title = "Drivers";
   const description = "Drivers for cold-chain trips: contact, licence and availability.";
   if (!canManage) {

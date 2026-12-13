@@ -4,7 +4,7 @@ const express = require("express");
 const store = require("../store");
 const { HttpError, unwrap } = require("../errors");
 const { rules, validate, toColumns } = require("../validation");
-const { requireAdmin, requireStaff } = require("../auth");
+const { requireCatalogueEditor, requireStaff } = require("../auth");
 const { toMedicine } = require("../mappers");
 const { STORAGE_CONDITIONS } = require("../constants");
 
@@ -61,7 +61,7 @@ router.get("/:id", requireStaff, async (req, res) => {
   res.json({ medicine: toMedicine(await store.getMedicine(id)) });
 });
 
-router.post("/", requireAdmin, async (req, res) => {
+router.post("/", requireCatalogueEditor, async (req, res) => {
   const values = validate(req.body, medicineSchema(true));
   const row = unwrap(
     await supabase.from("medicines").insert(toColumns(values, COLUMNS)).select(store.MEDICINE_SELECT).single()
@@ -69,7 +69,7 @@ router.post("/", requireAdmin, async (req, res) => {
   res.status(201).json({ medicine: toMedicine(row) });
 });
 
-router.patch("/:id", requireAdmin, async (req, res) => {
+router.patch("/:id", requireCatalogueEditor, async (req, res) => {
   const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
   const values = validate(req.body, medicineSchema(false));
   if (Object.keys(values).length === 0) throw new HttpError(400, "Nothing to update");

@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { linkLegacyRole, inspect } from "../support/tenancy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -33,6 +34,8 @@ const rejects = (promise, pattern) => assert.rejects(promise, (e) => (assert.mat
 async function makeUser(email, role, pharmacyCode = null) {
   const { id } = await one("insert into auth.users (email) values ($1) returning id", [email]);
   await db.query("update public.profiles set role = $2, pharmacy_id = (select id from public.pharmacies where code = $3) where id = $1", [id, role, pharmacyCode]);
+  const { pharmacy_id: pharmacyId } = await one("select pharmacy_id from public.profiles where id = $1", [id]);
+  await linkLegacyRole(db, id, role, { pharmacyId });
   return id;
 }
 
@@ -263,13 +266,17 @@ describe("row level security", () => {
     assert.deepEqual(await visible(kdyStaff, "cold_chain_risk_predictions"), []);
   });
 
-  test("warehouse staff and admins read every shipment; plain users read none", async () => {
+  test("the sending warehouse reads its shipments; the platform owner and plain users read none", async () => {
     const both = [shipCol, shipKdy].sort();
     for (const table of TABLES) {
       assert.deepEqual(await visible(whStaff, table), both, `${table} for warehouse staff`);
-      assert.deepEqual(await visible(admin, table), both, `${table} for admins`);
+      assert.deepEqual(await visible(admin, table), [], `${table} for the platform owner`);
       assert.deepEqual(await visible(plainUser, table), [], `${table} for plain users`);
     }
+    const colOrg = (await one("select organization_id from pharmacies where id = $1", [COL])).organization_id;
+    const end = await inspect(db, admin, colOrg);
+    for (const table of TABLES) assert.deepEqual(await visible(admin, table), [], `${table}: an inspection row grants nothing`);
+    await end();
   });
 
   test("devices (key hashes) are not readable from the browser, and nothing is writable", async () => {
@@ -405,12 +412,21 @@ describe("trip workflow", () => {
     assert.equal(s.alerts, 1);
   });
 
-  test("drivers and trucks are visible to admins and warehouse staff only; the functions are backend-only", async () => {
+  test("the driver register is visible to the warehouse's managers, trucks to its members; the functions are backend-only", async () => {
     const count = (user, table) => asUser(user, () => one(`select count(*)::int c from ${table}`)).then((r) => r.c);
-    assert.equal(await count(whStaff, "cold_chain_drivers"), 3);
-    assert.equal(await count(admin, "cold_chain_trucks"), 4);
-    assert.equal(await count(colStaff, "cold_chain_drivers"), 0);
-    assert.equal(await count(plainUser, "cold_chain_trucks"), 0);
+    const manager = await makeUser("dispatch@test.local", "user");
+    await db.query(
+      "insert into organization_memberships (user_id, organization_id, role) select $1, organization_id, 'warehouse_manager' from cold_chain_drivers limit 1",
+      [manager]
+    );
+    assert.equal(await count(manager, "cold_chain_drivers"), 3);
+    assert.equal(await count(manager, "cold_chain_trucks"), 4);
+    assert.equal(await count(whStaff, "cold_chain_drivers"), 0, "staff read no driver personal data");
+    assert.equal(await count(whStaff, "cold_chain_trucks"), 4);
+    for (const user of [admin, colStaff, plainUser]) {
+      assert.equal(await count(user, "cold_chain_drivers"), 0);
+      assert.equal(await count(user, "cold_chain_trucks"), 0);
+    }
     await rejects(asUser(admin, () => start(tripB)), /permission denied/);
     await rejects(asUser(whStaff, () => db.query("update cold_chain_drivers set status = 'available'")), /permission denied/);
   });

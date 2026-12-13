@@ -127,7 +127,8 @@ router.get("/", async (req, res) => {
     limit: rules.int({ min: 1, max: 500, default: 200 }),
   });
   let query = supabase.from("purchase_orders").select(ORDER_SELECT).order("submitted_at", { ascending: false }).limit(filters.limit);
-  if (filters.warehouseId) query = query.eq("warehouse_id", filters.warehouseId);
+  const warehouseId = store.warehouseFilter(filters.warehouseId);
+  if (warehouseId) query = query.eq("warehouse_id", warehouseId);
   const rows = unwrap(await query);
   const fulfilments = await liveFulfilments(rows.map((row) => row.id));
   const orders = rows.map((row) => toOrderSummary(row, fulfilments.get(row.id)));

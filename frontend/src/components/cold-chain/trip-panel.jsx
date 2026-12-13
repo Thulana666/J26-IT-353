@@ -29,7 +29,7 @@ function Stepper({ status }) {
           aria-current={index === current ? "step" : undefined}
           className={cn(
             "rounded-lg border px-3 py-2 text-xs",
-            index < current && "border-emerald-500/30 text-emerald-400",
+            index < current && "border-success/30 text-success",
             index === current && "border-foreground/40 bg-muted font-medium text-foreground",
             index > current && "text-muted-foreground"
           )}

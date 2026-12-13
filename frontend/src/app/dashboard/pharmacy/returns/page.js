@@ -69,7 +69,7 @@ export default async function ReturnsPage() {
                             {r.items.map((i) => (
                               <li key={i.id}>
                                 {i.quantity} × {productLabel(i.product)} <span className="font-mono">({i.batch?.batchNumber})</span> · {RETURN_REASONS[i.reason]}
-                                {i.restockedPacks > 0 && <span className="text-emerald-700"> · {i.restockedPacks} pack(s) restocked</span>}
+                                {i.restockedPacks > 0 && <span className="text-success"> · {i.restockedPacks} pack(s) restocked</span>}
                               </li>
                             ))}
                           </ul>

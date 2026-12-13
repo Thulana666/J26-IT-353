@@ -100,7 +100,7 @@ export default async function InventoryPage({ searchParams }) {
                           {p.lowStockThreshold !== null && <div className="text-xs text-muted-foreground">threshold {formatNum(p.lowStockThreshold)}</div>}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">{formatNum(p.totals.reserved)}</TableCell>
-                        <TableCell className={cn("text-right tabular-nums", p.totals.held > 0 && "font-medium text-amber-800")}>
+                        <TableCell className={cn("text-right tabular-nums", p.totals.held > 0 && "font-medium text-warning")}>
                           {formatNum(p.totals.held ?? 0)}
                         </TableCell>
                         <TableCell>

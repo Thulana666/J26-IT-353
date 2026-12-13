@@ -1,9 +1,12 @@
+import Link from "next/link";
 import { getDetectedEvents } from "@/lib/data";
 import { RELEVANCE_LABELS, formatDate } from "@/lib/format";
 import { getNavItem } from "@/lib/navigation";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { LevelBadge, StatusBadge } from "@/components/dashboard/status-badges";
+import { EmptyState } from "@/components/pharmacy/ui";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -54,11 +57,18 @@ export default async function EventsPage() {
         </CardHeader>
         <CardContent>
           {events.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
+            <EmptyState title={migrationMissing ? "Event analysis is not set up" : "No events detected yet"}>
               {migrationMissing
                 ? "The article-analysis migration has not been applied to the database yet."
-                : "No events detected yet. Analysed articles that describe a relevant event will appear here."}
-            </p>
+                : "Analysed articles that describe a relevant event will appear here."}
+              {!migrationMissing && (
+                <div className="mt-3">
+                  <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/dashboard/medicine-impact/articles" />}>
+                    View collected articles
+                  </Button>
+                </div>
+              )}
+            </EmptyState>
           ) : (
             <Table>
               <TableHeader>
@@ -80,7 +90,7 @@ export default async function EventsPage() {
                       {event.title}
                       {event.needsReview && (
                         <div>
-                          <Badge variant="outline" className="mt-1 border-amber-500/40 text-amber-500">
+                          <Badge variant="outline" className="mt-1 border-warning/40 text-warning">
                             Needs review
                           </Badge>
                         </div>

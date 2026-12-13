@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { Clock, Layers, Newspaper, SearchX } from "lucide-react";
+import { BadgeAlertIcon, Clock, Layers, Newspaper, SearchX } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getNewsFreshness, getNewsSources, getNewsSummary, getRecentNews } from "@/lib/data";
 import { NEWS_CATEGORIES, NEWS_RELEVANCE, NEWS_RELEVANCE_LABELS, filterParams, parseNewsFilters } from "@/lib/news";
 import { getNavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { PagePagination } from "@/components/dashboard/page-pagination";
 import { NewsFilters } from "@/components/dashboard/news-filters";
@@ -32,14 +30,14 @@ const CATEGORY_LABELS = {
   other: "Other",
 };
 
-const SUMMARY_DOTS = { direct: "bg-red-500", indirect: "bg-sky-500", uncertain: "bg-muted-foreground/60" };
+const SUMMARY_DOTS = { direct: "bg-destructive", indirect: "bg-info", uncertain: "bg-muted-foreground/60" };
 
 const formatDateTime = (value) =>
   new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Colombo" });
 
 export default async function RecentNewsPage({ searchParams }) {
   const { profile } = await requireUser();
-  const canRun = profile?.role === "admin" && profile?.status === "active";
+  const canRun = profile?.role === "main_admin" && profile?.status === "active";
   const filters = parseNewsFilters(await searchParams);
   const active = filterParams(filters);
   const filtered = Object.keys(active).length > 0;
@@ -77,7 +75,7 @@ export default async function RecentNewsPage({ searchParams }) {
             href={`${BASE_PATH}?relevance=indirect`} />
           <SummaryCard label={NEWS_RELEVANCE_LABELS.uncertain} value={summary.uncertain} dot={SUMMARY_DOTS.uncertain}
             href={`${BASE_PATH}?relevance=uncertain`} />
-          <SummaryCard label="Needs human review" value={summary.review} dot="bg-amber-500" href={`${BASE_PATH}?review=yes`} />
+          <SummaryCard label="Needs human review" value={summary.review} dot="bg-warning" href={`${BASE_PATH}?review=yes`} />
         </div>
       )}
 
@@ -108,7 +106,7 @@ export default async function RecentNewsPage({ searchParams }) {
 
       {loadError ? (
         <Alert variant="destructive">
-          <AnimatedIcon icon={BadgeAlertIcon} className="row-span-2 translate-y-0.5" />
+          <BadgeAlertIcon size={16} aria-hidden="true" className="row-span-2 translate-y-0.5" />
           <AlertTitle>News could not be loaded</AlertTitle>
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>

@@ -1,14 +1,10 @@
+import { BadgeAlertIcon, CalendarDaysIcon, MapPinIcon, QrCodeIcon, WarehouseIcon } from "lucide-react";
 import Link from "next/link";
 import { formatDate, formatNumber } from "@/lib/format";
 import { getNavItem } from "@/lib/navigation";
 import { warehouseApi } from "@/lib/warehouse/api";
 import { medicineLabel } from "@/lib/warehouse/format";
 import { safe } from "@/lib/warehouse/page-data";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
-import { CalendarDaysIcon } from "@/components/icons/calendar-days";
-import { MapPinIcon } from "@/components/icons/map-pin";
-import { QrCodeIcon } from "@/components/icons/qr-code";
-import { WarehouseIcon } from "@/components/icons/warehouse";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { LoadError } from "@/components/warehouse/load-error";

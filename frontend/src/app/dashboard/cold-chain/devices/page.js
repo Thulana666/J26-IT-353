@@ -1,3 +1,4 @@
+import { ActivityIcon, CircleCheckIcon, LayoutGridIcon, RefreshCwIcon } from "lucide-react";
 import Link from "next/link";
 import { coldChainApi } from "@/lib/cold-chain/api";
 import { formatAge } from "@/lib/cold-chain/format";
@@ -7,17 +8,14 @@ import { DeviceCard, FleetSection, StatRow } from "@/components/cold-chain/fleet
 import { FormSheet } from "@/components/cold-chain/form-sheet";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { ActivityIcon } from "@/components/icons/activity";
-import { CircleCheckIcon } from "@/components/icons/circle-check";
-import { LayoutGridIcon } from "@/components/icons/layout-grid";
-import { RefreshCwIcon } from "@/components/icons/refresh-cw";
 import { LoadError } from "@/components/pharmacy/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata = { title: "Sensor devices | PharmaTwin" };
 
-const MANAGER_ROLES = ["admin", "warehouse_staff"];
+// Devices belong to the warehouse (it runs its own deliveries); its managers register and manage them.
+const MANAGER_ROLES = ["warehouse_manager"];
 
 const READING_EXAMPLE = `POST /api/cold-chain/readings
 X-Device-Id: ESP32-001
@@ -59,7 +57,7 @@ async function loadDevices() {
 export default async function DevicesPage() {
   const { profile } = await getViewer();
   const canView = profile?.status === "active" && MANAGER_ROLES.includes(profile.role);
-  const isAdmin = canView && profile.role === "admin";
+  const isAdmin = canView;
   const title = "Sensor devices";
   const description = "ESP32 loggers and development simulators that send cold-chain readings.";
   const startMonitoring = (

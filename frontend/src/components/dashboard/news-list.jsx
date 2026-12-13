@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
 
 // Relevance labels and colours.
 const RELEVANCE = {
-  direct: { label: LABELS.direct, icon: MapPin, tile: "bg-red-500/10 text-red-600 dark:text-red-400", text: "text-red-600 dark:text-red-400" },
-  indirect: { label: LABELS.indirect, icon: Link2, tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400", text: "text-sky-600 dark:text-sky-400" },
+  direct: { label: LABELS.direct, icon: MapPin, tile: "bg-destructive/10 text-destructive", text: "text-destructive" },
+  indirect: { label: LABELS.indirect, icon: Link2, tile: "bg-info/10 text-info", text: "text-info" },
   uncertain: { label: LABELS.uncertain, icon: CircleHelp, tile: "bg-muted text-muted-foreground", text: "text-muted-foreground" },
 };
 
@@ -64,7 +64,7 @@ export function NewsList({ items }) {
     <div className="space-y-6">
       {groups.map((group) => (
         <section key={group.name} aria-label={group.name} className="space-y-2">
-          <h3 className="sticky top-0 z-10 bg-card/95 py-1 text-xs font-medium tracking-wide text-muted-foreground uppercase backdrop-blur">
+          <h3 className="sticky top-0 z-10 bg-card py-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {group.name}
             <span className="ml-2 font-normal normal-case">({group.items.length})</span>
           </h3>
@@ -110,7 +110,7 @@ function NewsRow({ item, now }) {
                 )}
               </h4>
               {item.needsReview && (
-                <Badge variant="outline" className="shrink-0 border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                <Badge variant="outline" className="shrink-0 border-warning/40 bg-warning/10 text-warning">
                   <Flag />
                   Review
                 </Badge>
@@ -173,7 +173,7 @@ function NewsRow({ item, now }) {
                     </div>
                   )}
                   {item.reviewReasons.length > 0 && (
-                    <p className="text-xs text-amber-700 dark:text-amber-400">
+                    <p className="text-xs text-warning">
                       <span className="font-medium">Why review: </span>
                       {item.reviewReasons.join(" ")}
                     </p>

@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 
 async function callBackend(path, init = {}) {
   const { profile } = await requireUser();
-  if (profile?.role !== "admin" || profile?.status !== "active") {
+  if (profile?.role !== "main_admin" || profile?.status !== "active") {
     return { ok: false, error: "Only admins can run the AI services." };
   }
   const backendUrl = process.env.BACKEND_URL?.replace(/\/$/, "");

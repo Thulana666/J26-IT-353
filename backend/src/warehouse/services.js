@@ -101,21 +101,28 @@ async function rotateQrCode(batchId, userId) {
 // Batches
 // ---------------------------------------------------------------------------
 
+// Movements of a batch; inside a warehouse user's request, that warehouse's
+// only (the overview view carries the warehouse of the movement's location).
+function batchMovements(select) {
+  const scoped = store.warehouseFilter(undefined);
+  return scoped
+    ? supabase.from("inventory_movement_overview").select(select).eq("warehouse_id", scoped)
+    : supabase.from("inventory_movements").select(select);
+}
+
 async function getBatchDetail(batchId, today) {
   const row = await store.getBatch(batchId);
   const [warehouses, medicineStock, qrRows, movementRows, allMovements] = await Promise.all([
     warehousesById(),
     store.getStock({ medicineId: row.medicine_id }),
     supabase.from("batch_qr_codes").select("*").eq("batch_id", batchId).order("created_at", { ascending: false }).then(unwrap),
-    supabase
-      .from("inventory_movements")
-      .select(store.MOVEMENT_SELECT)
+    batchMovements(store.MOVEMENT_SELECT)
       .eq("batch_id", batchId)
       .order("created_at", { ascending: false })
       .limit(50)
       .then(unwrap),
     store.fetchAll(() =>
-      supabase.from("inventory_movements").select("movement_type, quantity, from_location_id, to_location_id").eq("batch_id", batchId).order("id")
+      batchMovements("movement_type, quantity, from_location_id, to_location_id").eq("batch_id", batchId).order("id")
     ),
   ]);
 

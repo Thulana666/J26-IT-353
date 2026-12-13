@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { registerDeviceAction, rotateDeviceKeyAction } from "@/app/dashboard/cold-chain/actions";
 import { useHoldSheetOpen } from "@/components/cold-chain/form-sheet";
+import { useConfirm } from "@/components/confirm-dialog";
 import { FormMessage, SelectField, TextField } from "@/components/pharmacy/forms";
 import { Button } from "@/components/ui/button";
 
@@ -22,7 +23,7 @@ export function KeyReveal({ deviceCode, deviceKey, onDone }) {
     }
   }
   return (
-    <div role="status" className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+    <div role="status" className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
       <p className="font-medium">Key for {deviceCode}: copy it now, it is shown only once</p>
       <code className="break-all rounded bg-muted px-2 py-1 font-mono text-xs select-all">{deviceKey}</code>
       <p className="text-xs text-muted-foreground">
@@ -92,17 +93,24 @@ export function RegisterDeviceForm() {
 export function RotateKeyButton({ deviceId, deviceCode }) {
   const [state, formAction, pending] = useActionState(rotateDeviceKeyAction, null);
   const [doneKey, setDoneKey] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    if (!window.confirm(`Issue a new key for ${deviceCode}? The current key stops working at once.`)) return;
     const formData = new FormData(event.currentTarget);
+    const ok = await confirm(`Issue a new key for ${deviceCode}? The current key stops working at once.`, {
+      title: "Rotate device key?",
+      confirmLabel: "Rotate key",
+      destructive: true,
+    });
+    if (!ok) return;
     startTransition(() => formAction(formData));
   }
 
   const showKey = state?.ok && state.deviceKey && state.deviceKey !== doneKey;
   return (
     <div className="flex flex-col items-start gap-2">
+      {confirmDialog}
       <form onSubmit={handleSubmit}>
         <input type="hidden" name="deviceId" value={deviceId} />
         <Button type="submit" size="sm" variant="outline" disabled={pending}>

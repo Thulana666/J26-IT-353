@@ -1,21 +1,11 @@
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { StatusBadge } from "@/components/app/status-badge";
 
-// Badge tones for the dark dashboard, matching components/dashboard/status-badges.jsx.
-const TONES = {
-  red: "bg-red-500/15 text-red-400",
-  amber: "bg-amber-500/15 text-amber-300",
-  green: "bg-emerald-500/15 text-emerald-400",
-  blue: "bg-sky-500/15 text-sky-400",
-  violet: "bg-violet-500/15 text-violet-300",
-  gray: "bg-muted text-muted-foreground",
-};
-
+// Colour names from lib/cold-chain/format.js map onto the shared tones.
 export function ToneBadge({ tone = "gray", className, children, ...props }) {
   return (
-    <Badge variant="secondary" className={cn(TONES[tone] ?? TONES.gray, className)} {...props}>
+    <StatusBadge tone={tone} className={className} {...props}>
       {children}
-    </Badge>
+    </StatusBadge>
   );
 }
 
@@ -32,7 +22,7 @@ export function MapBadge({ map, value, className, title }) {
 // Simulated readings are never presented as real sensor data.
 export function TestDataBadge() {
   return (
-    <ToneBadge tone="violet" title="Readings from a development simulator device, not real sensor data">
+    <ToneBadge tone="data" title="Readings from a development simulator device, not real sensor data">
       Test data
     </ToneBadge>
   );

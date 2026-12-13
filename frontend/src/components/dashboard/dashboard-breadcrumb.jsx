@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { getNavItem } from "@/lib/navigation";
+import { findNavItem } from "@/components/app/nav-sections";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -13,20 +13,18 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 
-// Builds the trail: Dashboard > Module > Page (e.g. Medicine Impact > Events).
+// Section > Page > Details (for detail pages such as one batch or order).
 function getTrail(pathname) {
-  const trail = [{ title: "Dashboard", href: "/dashboard" }];
-  const current = getNavItem(pathname);
-  if (!current || current.href === "/dashboard") return trail;
+  if (pathname === "/dashboard") return [{ title: "Dashboard" }];
+  const match = findNavItem(pathname);
+  if (!match) return [{ title: "Dashboard", href: "/dashboard" }];
 
-  if (current.parent) {
-    trail.push({ title: current.parent.title, href: current.parent.href });
-    // The module's overview page is the module itself.
-    if (current.href !== current.parent.href) {
-      trail.push({ title: current.title, href: current.href });
-    }
+  const { section, item } = match;
+  const trail = [{ title: section.title }];
+  if (item.href === pathname) {
+    trail.push({ title: item.label });
   } else {
-    trail.push({ title: current.title, href: current.href });
+    trail.push({ title: item.label, href: item.href }, { title: "Details" });
   }
   return trail;
 }
@@ -35,22 +33,22 @@ export function DashboardBreadcrumb() {
   const trail = getTrail(usePathname());
 
   return (
-    <Breadcrumb>
-      <BreadcrumbList>
+    <Breadcrumb className="min-w-0">
+      <BreadcrumbList className="flex-nowrap">
         {trail.map((crumb, index) => {
           const isLast = index === trail.length - 1;
           // On small screens show only the current page.
-          const hideOnMobile = !isLast && "hidden sm:inline-flex";
+          const hideOnMobile = !isLast ? "hidden sm:inline-flex" : undefined;
           return (
-            <Fragment key={crumb.href + index}>
-              {index > 0 && <BreadcrumbSeparator className={hideOnMobile || undefined} />}
-              <BreadcrumbItem className={hideOnMobile || undefined}>
+            <Fragment key={`${crumb.title}-${index}`}>
+              {index > 0 && <BreadcrumbSeparator className={hideOnMobile} />}
+              <BreadcrumbItem className={hideOnMobile}>
                 {isLast ? (
-                  <BreadcrumbPage>{crumb.title}</BreadcrumbPage>
+                  <BreadcrumbPage className="truncate">{crumb.title}</BreadcrumbPage>
+                ) : crumb.href ? (
+                  <BreadcrumbLink render={<Link href={crumb.href} />}>{crumb.title}</BreadcrumbLink>
                 ) : (
-                  <BreadcrumbLink render={<Link href={crumb.href} />}>
-                    {crumb.title}
-                  </BreadcrumbLink>
+                  <span>{crumb.title}</span>
                 )}
               </BreadcrumbItem>
             </Fragment>

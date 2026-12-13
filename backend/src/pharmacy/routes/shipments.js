@@ -25,7 +25,7 @@ const STATUSES = ["in_transit", "received", "received_with_discrepancies"];
 async function loadShipment(req, shipmentId) {
   const row = unwrap(await supabase.from("shipments").select(SHIPMENT_SELECT).eq("id", shipmentId).maybeSingle());
   if (!row) throw new HttpError(404, "Shipment not found");
-  assertCanSee(req, row.pharmacy_id, "Shipment");
+  assertCanSee(req, row.pharmacy_id, "Shipment", row.warehouse_id);
   return row;
 }
 
@@ -44,7 +44,7 @@ const camel = (result) => ({
 router.get("/", requireAnyStaff, async (req, res) => {
   const { statuses, limit } = parseList(req, STATUSES);
   let query = supabase.from("shipments").select(SHIPMENT_SELECT).order("dispatched_at", { ascending: false }).limit(limit);
-  query = scopeToVisible(query, req);
+  query = scopeToVisible(query, req, { warehouseColumn: "warehouse_id" });
   if (statuses.length) query = query.in("status", statuses);
   const rows = unwrap(await query);
   const names = await namesOf(rows);

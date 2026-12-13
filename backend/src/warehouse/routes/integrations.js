@@ -25,7 +25,15 @@ router.get("/", async (req, res) => {
     .order("created_at", { ascending: false })
     .limit(limit);
   if (statuses.length) query = query.in("status", statuses);
-  res.json({ events: unwrap(await query).map(toEvent) });
+  const events = unwrap(await query);
+  // Every event is about a shipment; keep this warehouse's.
+  const ids = [...new Set(events.map((e) => e.entity_id))];
+  const own = ids.length
+    ? new Set(
+        unwrap(await supabase.from("shipments").select("id").in("id", ids).eq("warehouse_id", req.user.warehouseId)).map((r) => r.id)
+      )
+    : new Set();
+  res.json({ events: events.filter((e) => own.has(e.entity_id)).map(toEvent) });
 });
 
 router.post("/:id/retry", async (req, res) => {

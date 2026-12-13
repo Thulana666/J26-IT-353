@@ -1,5 +1,4 @@
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { FlaskIcon } from "@/components/icons/flask";
+import { FlaskConicalIcon } from "lucide-react";
 import { getForecasts } from "@/lib/data";
 import { formatNumber } from "@/lib/format";
 import { getNavItem } from "@/lib/navigation";
@@ -30,7 +29,7 @@ export default async function ForecastsPage() {
     <>
       <PageHeader title={page.title} description={page.description} />
       <Alert>
-        <AnimatedIcon icon={FlaskIcon} className="translate-y-0.5" />
+        <FlaskConicalIcon size={16} aria-hidden="true" className="translate-y-0.5" />
         <AlertDescription>
           The forecasting model is not implemented yet. Values below are
           placeholders to show the layout.
