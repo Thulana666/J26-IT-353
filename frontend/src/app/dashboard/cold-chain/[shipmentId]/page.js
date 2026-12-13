@@ -25,9 +25,11 @@ import { MapPinIcon } from "@/components/icons/map-pin";
 import { RefreshCWIcon } from "@/components/icons/refresh-cw";
 import { AlertsList } from "@/components/cold-chain/alerts-list";
 import { MapBadge, TestDataBadge, ToneBadge } from "@/components/cold-chain/badges";
-import { ConditionChart, RouteChart } from "@/components/cold-chain/charts";
+import { ConditionsPanel, RouteChart } from "@/components/cold-chain/charts";
 import { MapPreview, mapLinks } from "@/components/cold-chain/map-preview";
 import { ReadingsTable } from "@/components/cold-chain/readings-table";
+import { RouteMap } from "@/components/cold-chain/route-map";
+import { TripReport } from "@/components/cold-chain/trip-report";
 import { RiskCard } from "@/components/cold-chain/risk-card";
 import { AutoRefresh } from "@/components/cold-chain/auto-refresh";
 import { TripPanel } from "@/components/cold-chain/trip-panel";
@@ -42,8 +44,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export const metadata = { title: "Cold-chain shipment | PharmaTwin" };
 
-// Readings drawn in the charts: 12 hours at one reading a minute.
+// Readings drawn in the charts of a live trip: 12 hours at one reading a minute.
 const CHART_READINGS = 720;
+// A delivered trip is shown whole (the API's maximum: 83 hours at one a minute).
+const FULL_TRIP_READINGS = 5000;
 const TABLE_READINGS = 15;
 // GPS fixes the map preview is framed on (the last hour at one reading a minute).
 const MAP_TRACK_FIXES = 60;
@@ -120,14 +124,18 @@ export default async function ColdChainShipmentPage({ params }) {
   // Admins and warehouse staff run the trip workflow (the backend enforces it too).
   const canManage = profile?.status === "active" && ["admin", "warehouse_staff"].includes(profile.role);
   const allocating = canManage && ["ready_for_dispatch", "allocated"].includes(shipment.trip.status);
+  const finished = shipment.trip.status === "delivered";
+  const started = finished || shipment.trip.status === "in_transit";
 
-  const [[readingsData, readingsError], [alertsData, alertsError], [riskData, riskError], [allocation, allocationError], [issuesData, issuesError]] = await Promise.all([
-    safe(coldChainApi(`/shipments/${shipmentId}/readings`, { query: { limit: CHART_READINGS } })),
+  const [[readingsData, readingsError], [alertsData, alertsError], [riskData, riskError], [allocation, allocationError], [issuesData, issuesError], [reportData, reportError]] = await Promise.all([
+    safe(coldChainApi(`/shipments/${shipmentId}/readings`, { query: { limit: finished ? FULL_TRIP_READINGS : CHART_READINGS } })),
     safe(coldChainApi(`/shipments/${shipmentId}/alerts`, { query: { limit: 50 } })),
     safe(coldChainApi(`/shipments/${shipmentId}/risk`)),
     allocating ? safe(loadAllocationOptions(shipment)) : Promise.resolve([null, null]),
     safe(coldChainApi(`/shipments/${shipmentId}/issues`)),
+    started ? safe(coldChainApi(`/shipments/${shipmentId}/report`)) : Promise.resolve([null, null]),
   ]);
+  const route = reportData?.report?.route ?? [];
 
   const s = shipment;
   const predictedArrival = riskData?.prediction?.factors?.delivery_delay?.details?.estimatedArrival ?? null;
@@ -286,94 +294,69 @@ export default async function ColdChainShipmentPage({ params }) {
         <RiskCard prediction={riskData?.prediction ?? null} error={riskError} />
       </div>
 
+      {reportError ? (
+        <LoadError title="Trip report could not be loaded" message={reportError} />
+      ) : (
+        reportData && <TripReport report={reportData.report} limits={s.limits} truncated={reportData.truncated} />
+      )}
+
       {readingsError ? (
         <LoadError title="Readings could not be loaded" message={readingsError} />
       ) : (
         <>
           <Card>
             <CardHeader>
-              <CardTitle>Temperature</CardTitle>
+              <CardTitle>Temperature and humidity</CardTitle>
               <CardDescription>
-                {viewNote} Shaded: safe range for this shipment ({rangeLabel(s.limits.tempMinC, s.limits.tempMaxC, "°C")}). Gaps in the line are
-                periods without readings.
+                {viewNote} The line turns red outside the shipment&apos;s limits (shaded). Gaps in the line are periods without readings. Hovering shows
+                both readings at the same moment.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {points.some((p) => p.temperatureC !== null) ? (
-                <ConditionChart
-                  points={points}
-                  field="temperatureC"
-                  name="Temperature"
-                  unit="°C"
-                  min={s.limits.tempMinC}
-                  max={s.limits.tempMaxC}
-                  intervalSeconds={s.readingIntervalSeconds}
-                />
+              {points.some((p) => p.temperatureC !== null || p.humidityPct !== null) ? (
+                <ConditionsPanel points={points} limits={s.limits} intervalSeconds={s.readingIntervalSeconds} />
               ) : (
-                <EmptyState title="No temperature readings yet" />
+                <EmptyState title="No temperature or humidity readings yet" />
               )}
             </CardContent>
           </Card>
 
-          <div className="grid items-start gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Humidity</CardTitle>
-                <CardDescription>Shaded: configured range ({rangeLabel(s.limits.humidityMinPct, s.limits.humidityMaxPct, "%RH")}).</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {points.some((p) => p.humidityPct !== null) ? (
-                  <ConditionChart
-                    points={points}
-                    field="humidityPct"
-                    name="Humidity"
-                    unit="%RH"
-                    min={s.limits.humidityMinPct}
-                    max={s.limits.humidityMaxPct}
-                    intervalSeconds={s.readingIntervalSeconds}
-                    height={220}
-                  />
-                ) : (
-                  <EmptyState title="No humidity readings yet" />
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Location</CardTitle>
-                <CardDescription>
-                  {latestFix ? (
-                    <>
-                      Latest received position {formatCoordinate(latestFix.latitude)}, {formatCoordinate(latestFix.longitude)} at {formatTime(latestFix.recordedAt)} · Open in{" "}
-                      <a href={links.google} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-4 hover:underline">
-                        Google Maps ↗
-                      </a>{" "}
-                      or{" "}
-                      <a href={links.openStreetMap} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-4 hover:underline">
-                        OpenStreetMap ↗
-                      </a>
-                    </>
-                  ) : (
-                    "No GPS fix in the readings shown."
-                  )}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Location</CardTitle>
+              <CardDescription>
                 {latestFix ? (
                   <>
-                    <MapPreview latest={latestFix} track={recentTrack} height={200} />
-                    <div>
-                      <p className="mb-1 text-xs text-muted-foreground">Recorded track (not to scale)</p>
-                      <RouteChart points={points} height={180} />
-                    </div>
+                    Latest received position {formatCoordinate(latestFix.latitude)}, {formatCoordinate(latestFix.longitude)} at {formatTime(latestFix.recordedAt)} · Open in{" "}
+                    <a href={links.google} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-4 hover:underline">
+                      Google Maps ↗
+                    </a>{" "}
+                    or{" "}
+                    <a href={links.openStreetMap} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-4 hover:underline">
+                      OpenStreetMap ↗
+                    </a>
                   </>
                 ) : (
-                  <EmptyState title="No GPS fix yet" />
+                  "No GPS fix in the readings shown."
                 )}
-              </CardContent>
-            </Card>
-          </div>
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {route.length >= 2 ? (
+                <RouteMap route={route} finished={finished} height={340} />
+              ) : latestFix ? (
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <MapPreview latest={latestFix} track={recentTrack} height={220} />
+                  <div>
+                    <p className="mb-1 text-xs text-muted-foreground">Recorded track (not to scale)</p>
+                    <RouteChart points={points} height={200} />
+                  </div>
+                </div>
+              ) : (
+                <EmptyState title="No GPS fix yet" />
+              )}
+            </CardContent>
+          </Card>
         </>
       )}
 
@@ -419,11 +402,15 @@ export default async function ColdChainShipmentPage({ params }) {
       {!readingsError && readings.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Recent readings</CardTitle>
-            <CardDescription>The {Math.min(TABLE_READINGS, readings.length)} newest readings (table view of the charts).</CardDescription>
+            <CardTitle>{finished ? "All readings" : "Recent readings"}</CardTitle>
+            <CardDescription>
+              {finished
+                ? `Every reading of the trip, newest first, by sensor time (${readings.length}${readingsData.truncated ? ", older readings not shown" : ""}).`
+                : `The ${Math.min(TABLE_READINGS, readings.length)} newest readings (table view of the charts).`}
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <ReadingsTable readings={readings.slice(-TABLE_READINGS).reverse()} limits={s.limits} />
+          <CardContent className={finished ? "max-h-[32rem] overflow-y-auto" : undefined}>
+            <ReadingsTable readings={(finished ? readings : readings.slice(-TABLE_READINGS)).slice().reverse()} limits={s.limits} />
           </CardContent>
         </Card>
       )}

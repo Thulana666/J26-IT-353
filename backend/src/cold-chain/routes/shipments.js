@@ -9,6 +9,7 @@
 // PATCH /:id            admin/warehouse: device, limits, expected delivery, reading interval;
 //                       { monitoringStatus: "ended" } stops accepting new readings
 // GET   /:id/readings   readings oldest first (?from=&to=&limit=, default the newest 1000)
+// GET   /:id/report     trip history: statistics over every reading of the trip and its GPS route
 // GET   /:id/alerts     alerts, most recent first (?status=open,acknowledged,resolved&limit=)
 // GET   /:id/risk       the newest risk prediction, or null when there is none yet
 //
@@ -42,11 +43,14 @@ const { evaluateRisk } = require("../risk/service");
 const { defaultLimits, mergeLimits } = require("../monitoring");
 const { toMonitor, toReading, toAlert, toPrediction, toLimits, toIssue } = require("../mappers");
 const { ALERT_STATUSES } = require("../constants");
+const { tripReport } = require("../report");
 
 const router = express.Router();
 
 // PostgREST returns at most 1000 rows per request.
 const PAGE_SIZE = 1000;
+// A trip report reads at most this many readings (about 2 weeks at one a minute).
+const REPORT_MAX_READINGS = 20000;
 
 const MIXED_WARNING = "Items in this shipment need different storage conditions; the limits use the strictest one.";
 
@@ -297,6 +301,42 @@ router.get("/:id/readings", requireAnyStaff, async (req, res) => {
   rows.reverse();
   // truncated: the range may hold older readings than the ones returned.
   res.json({ shipmentId, readings: rows.map(toReading), truncated: rows.length === limit });
+});
+
+// Every reading of the trip, oldest first, in keyset pages by sensor time.
+router.get("/:id/report", requireAnyStaff, async (req, res) => {
+  const row = await loadVisible(
+    req,
+    "shipment_id, pharmacy_id, trip_status, trip_started_at, delivered_at, temp_min_c, temp_max_c, humidity_min_pct, humidity_max_pct, reading_interval_seconds"
+  );
+  const rows = [];
+  let after = null;
+  while (rows.length < REPORT_MAX_READINGS) {
+    let builder = supabase
+      .from("cold_chain_readings")
+      .select("recorded_at, temperature_c, humidity_pct, latitude, longitude, speed_kmh, quality_flags")
+      .eq("shipment_id", row.shipment_id)
+      .order("recorded_at", { ascending: true })
+      .limit(PAGE_SIZE);
+    if (after) builder = builder.gt("recorded_at", after);
+    const page = unwrap(await builder);
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+    after = page[page.length - 1].recorded_at;
+  }
+  const readings = rows.map((r) => ({ ...toReading(r), recordedAt: Date.parse(r.recorded_at) }));
+  const { tempMinC, tempMaxC, humidityMinPct, humidityMaxPct } = toLimits(row);
+  const report = tripReport(readings, {
+    status: row.trip_status,
+    startedAt: row.trip_started_at,
+    deliveredAt: row.delivered_at,
+    tempMinC,
+    tempMaxC,
+    humidityMinPct,
+    humidityMaxPct,
+    intervalSeconds: row.reading_interval_seconds,
+  });
+  res.json({ shipmentId: row.shipment_id, report, truncated: rows.length >= REPORT_MAX_READINGS });
 });
 
 router.get("/:id/alerts", requireAnyStaff, async (req, res) => {

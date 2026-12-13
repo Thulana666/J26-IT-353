@@ -40,7 +40,7 @@ All four components share one Supabase database, so a pharmacy's purchase order,
 | Feature | Description |
 | :---- | :---- |
 | **Trip Workflow** | Dispatch → driver/truck allocation → in transit → delivery → history |
-| **Live Sensor Data** | ESP32 loggers (SHT31 · NEO-6M · MPU6050) send temperature, humidity, GPS and speed |
+| **Live Sensor Data** | ESP32 loggers (SHT31 · NEO-6M · MPU6050) send temperature, humidity, GPS and speed, straight to Supabase (device key checked by a database function) or through the backend API |
 | **Observed Alerts** | Temperature/humidity limit alerts that escalate and resolve automatically |
 | **Risk Prediction** | Temperature-excursion, delay and route risk, refreshed every few minutes |
 | **Driver Portal** | Drivers view and update their own trips |
