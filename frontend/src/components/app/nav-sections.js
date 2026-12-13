@@ -137,6 +137,11 @@ function visibleHrefs(role) {
   return hrefs;
 }
 
+// Whether lib/navigation.js shows this route to the role.
+export function canSee(role, href) {
+  return visibleHrefs(role).has(href);
+}
+
 // The sections and items a role can see; empty sections are dropped.
 export function sectionsFor(role) {
   const hrefs = visibleHrefs(role);

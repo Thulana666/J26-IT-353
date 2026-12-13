@@ -160,7 +160,7 @@ export function TruckCard({ truck, devices }) {
           {sensor ? (
             <>
               <span className="font-mono text-xs">{sensor.deviceCode}</span>
-              {sensor.deviceType === "simulator" && <ToneBadge tone="violet">Simulator</ToneBadge>}
+              {sensor.deviceType === "simulator" && <ToneBadge tone="data">Simulator</ToneBadge>}
               {!sensor.isActive && <ToneBadge tone="gray">Deactivated</ToneBadge>}
             </>
           ) : (
@@ -292,7 +292,7 @@ export function DeviceCard({ device, truck, isAdmin, now }) {
         badges={
           <>
             {simulator ? (
-              <ToneBadge tone="violet" title="Development simulator: its readings are test data, never real sensor data">
+              <ToneBadge tone="data" title="Development simulator: its readings are test data, never real sensor data">
                 Simulator
               </ToneBadge>
             ) : (

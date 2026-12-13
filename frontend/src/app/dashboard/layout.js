@@ -1,6 +1,9 @@
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { AlertsBell } from "@/components/app/alerts-bell";
+import { AlertsMenuPlaceholder } from "@/components/app/alerts-menu";
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
 import { SiteHeader } from "@/components/dashboard/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -22,7 +25,15 @@ export default async function DashboardLayout({ children }) {
       <SidebarProvider defaultOpen={sidebarOpen}>
         <AppSidebar role={profile?.status === "active" ? profile.role : null} />
         <SidebarInset>
-          <SiteHeader profile={profile} email={user.email} />
+          <SiteHeader
+            profile={profile}
+            email={user.email}
+            alerts={
+              <Suspense fallback={<AlertsMenuPlaceholder />}>
+                <AlertsBell role={profile?.status === "active" ? profile.role : null} />
+              </Suspense>
+            }
+          />
           <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-6 p-4 sm:p-6">{children}</div>
         </SidebarInset>
       </SidebarProvider>

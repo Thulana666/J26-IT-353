@@ -12,7 +12,27 @@ export const TONE_BADGE = {
   danger: "bg-destructive/12 text-destructive dark:bg-destructive/15",
   // Strongest level: solid fill, reserved for critical items.
   critical: "bg-destructive text-destructive-foreground",
+  // Marks sample, synthetic or simulated data: dashed outline, no fill.
+  data: "border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground",
 };
+
+// Older colour names used by the status maps in lib/*/format.js.
+const TONE_ALIASES = {
+  red: "danger",
+  orange: "danger",
+  amber: "warning",
+  green: "success",
+  blue: "info",
+  sky: "info",
+  violet: "primary",
+  gray: "neutral",
+};
+
+// A tone name from any module (new or old colour name) as a TONE_BADGE key.
+export function toTone(tone) {
+  if (tone && TONE_BADGE[tone]) return tone;
+  return TONE_ALIASES[tone] ?? "neutral";
+}
 
 // Coloured text only: inline values such as a temperature or a count.
 export const TONE_TEXT = {

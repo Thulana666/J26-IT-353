@@ -1,42 +1,36 @@
 import { ArrowDownRightIcon, ArrowRightIcon, ArrowUpRightIcon } from "lucide-react";
-import { TONE_BADGE } from "@/components/status-tone";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge as ToneBadge } from "@/components/app/status-badge";
 import { formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const LEVEL_STYLES = {
-  critical: TONE_BADGE.critical,
-  high: TONE_BADGE.danger,
-  medium: TONE_BADGE.warning,
-  low: TONE_BADGE.success,
-};
+const LEVEL_TONES = { critical: "critical", high: "danger", medium: "warning", low: "success" };
 
-const STATUS_STYLES = {
+const STATUS_TONES = {
   // Events
-  active: TONE_BADGE.danger,
-  monitoring: TONE_BADGE.info,
-  resolved: TONE_BADGE.neutral,
+  active: "danger",
+  monitoring: "info",
+  resolved: "neutral",
   // Article processing (NLP pipeline)
-  pending: TONE_BADGE.neutral,
-  processing: TONE_BADGE.info,
-  processed: TONE_BADGE.success,
-  failed: TONE_BADGE.danger,
+  pending: "neutral",
+  processing: "info",
+  processed: "success",
+  failed: "danger",
 };
 
 // Severity / impact / relevance levels: critical, high, medium, low.
 export function LevelBadge({ level }) {
   return (
-    <Badge className={cn("capitalize", LEVEL_STYLES[level])} variant="secondary">
+    <ToneBadge tone={LEVEL_TONES[level]} className="capitalize">
       {level}
-    </Badge>
+    </ToneBadge>
   );
 }
 
 export function StatusBadge({ status }) {
   return (
-    <Badge className={cn("capitalize", STATUS_STYLES[status])} variant="secondary">
+    <ToneBadge tone={STATUS_TONES[status]} className="capitalize">
       {status}
-    </Badge>
+    </ToneBadge>
   );
 }
 

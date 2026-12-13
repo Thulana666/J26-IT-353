@@ -1,6 +1,5 @@
-import { BadgeAlertIcon } from "lucide-react";
+import { EmptyState, ErrorState } from "@/components/app/states";
 import { TONE_NOTE } from "@/components/status-tone";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { packagingLabel, productLabel } from "@/lib/pharmacy/format";
 import { cn } from "@/lib/utils";
 
@@ -24,23 +23,11 @@ export function RefTag({ children, className }) {
 
 // Shown when a pharmacy page cannot load its data from the backend.
 export function LoadError({ title = "Pharmacy data could not be loaded", message }) {
-  return (
-    <Alert variant="destructive">
-      <BadgeAlertIcon size={16} aria-hidden="true" className="row-span-2 translate-y-0.5" />
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{message}</AlertDescription>
-    </Alert>
-  );
+  return <ErrorState title={title} message={message} />;
 }
 
-export function EmptyState({ title, children, className }) {
-  return (
-    <div className={cn("flex flex-col items-center gap-1 rounded-lg border border-dashed px-6 py-8 text-center text-sm text-muted-foreground", className)}>
-      <p className="font-medium text-foreground">{title}</p>
-      {children && <div className="max-w-md">{children}</div>}
-    </div>
-  );
-}
+// Shared empty state (also used by the cold-chain pages).
+export { EmptyState };
 
 // Explains that figures include synthetic seeded data (never real findings).
 export function DataNote({ children, tone = "violet" }) {

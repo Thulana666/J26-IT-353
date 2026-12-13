@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,9 +10,9 @@ import { fieldLabel } from "@/lib/pharmacy/format";
 import { cn } from "@/lib/utils";
 
 export const selectClass =
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
-const textareaClass =
-  "min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2 text-sm outline-none dark:bg-input/30 [&>option]:bg-popover [&>option]:text-popover-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
+export const textareaClass =
+  "min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none dark:bg-input/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function FormMessage({ state }) {
   if (!state) return null;
@@ -63,7 +64,9 @@ export function ActionForm({
   const [askConfirm, confirmDialog] = useConfirm();
 
   useEffect(() => {
-    if (state?.ok && resetOnSuccess) formRef.current?.reset();
+    if (!state?.ok) return;
+    if (state.message) toast.success(state.message);
+    if (resetOnSuccess) formRef.current?.reset();
   }, [state, resetOnSuccess]);
 
   async function handleSubmit(event) {
@@ -79,7 +82,8 @@ export function ActionForm({
     <form ref={formRef} onSubmit={handleSubmit} className={cn("flex flex-col gap-3", className)}>
       {confirm && confirmDialog}
       {children}
-      <FormMessage state={state} />
+      {/* Success shows as a toast; errors stay inline. */}
+      <FormMessage state={state?.ok ? null : state} />
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" variant={variant} size={size} disabled={pending}>
           {pending ? pendingLabel : submitLabel}
@@ -104,6 +108,9 @@ export function ActionForm({
 export function InlineAction({ action, fields, label, pendingLabel, variant = "outline", size = "sm", confirm }) {
   const [state, formAction, pending] = useActionState(action, null);
   const [askConfirm, confirmDialog] = useConfirm();
+  useEffect(() => {
+    if (state?.ok && state.message) toast.success(state.message);
+  }, [state]);
   async function handleSubmit(event) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);

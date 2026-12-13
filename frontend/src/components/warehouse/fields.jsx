@@ -1,14 +1,15 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import styles from "./warehouse.module.css";
+import { selectClass, textareaClass } from "@/components/pharmacy/forms";
+import { cn } from "@/lib/utils";
 
 // Labelled form field. `full` spans both columns of a .formGrid.
 export function Field({ id, label, hint, full = false, children }) {
   return (
-    <div className={full ? `${styles.field} ${styles.fieldFull}` : styles.field}>
+    <div className={cn("grid content-start gap-1.5", full && "col-span-full")}>
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {hint && <span className={styles.hint}>{hint}</span>}
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     </div>
   );
 }
@@ -25,7 +26,7 @@ export function TextField({ id, name = id, label, hint, full, ...props }) {
 export function SelectField({ id, name = id, label, hint, full, options, placeholder, ...props }) {
   return (
     <Field id={id} label={label} hint={hint} full={full}>
-      <select id={id} name={name} className={styles.select} {...props}>
+      <select id={id} name={name} className={selectClass} {...props}>
         {placeholder !== undefined && <option value="">{placeholder}</option>}
         {options.map((option) => (
           <option key={option.value} value={option.value} disabled={option.disabled}>
@@ -40,7 +41,7 @@ export function SelectField({ id, name = id, label, hint, full, options, placeho
 export function TextAreaField({ id, name = id, label, hint, full = true, ...props }) {
   return (
     <Field id={id} label={label} hint={hint} full={full}>
-      <textarea id={id} name={name} className={styles.textarea} {...props} />
+      <textarea id={id} name={name} className={textareaClass} {...props} />
     </Field>
   );
 }

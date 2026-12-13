@@ -1,18 +1,10 @@
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { StatusBadge as Badge } from "@/components/app/status-badge";
 
-const TONES = {
-  red: "border-destructive/25 bg-destructive/8 text-destructive",
-  amber: "border-warning/25 bg-warning/8 text-warning",
-  green: "border-success/25 bg-success/8 text-success",
-  blue: "border-info/25 bg-info/8 text-info",
-  violet: "border-chart-4/25 bg-chart-4/8 text-chart-4",
-  gray: "border-border bg-muted text-muted-foreground",
-};
-
+// Colour names (red, amber, green, blue, violet, gray) map onto the shared
+// tones; "data" marks sample or synthetic figures.
 export function ToneBadge({ tone = "gray", className, children, ...props }) {
   return (
-    <Badge variant="outline" className={cn(TONES[tone] ?? TONES.gray, className)} {...props}>
+    <Badge tone={tone} className={className} {...props}>
       {children}
     </Badge>
   );
@@ -31,7 +23,7 @@ export function StatusBadge({ map, value, className }) {
 // Marks values computed from synthetic (seeded) data or provisional models.
 export function SyntheticBadge({ children = "Synthetic data" }) {
   return (
-    <ToneBadge tone="violet" title="Computed from sales.source = 'synthetic_seed' sample history, not real transactions">
+    <ToneBadge tone="data" title="Computed from sales.source = 'synthetic_seed' sample history, not real transactions">
       {children}
     </ToneBadge>
   );
