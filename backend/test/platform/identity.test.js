@@ -37,4 +37,17 @@ describe("toUser", () => {
       [true, false, null, IDS.warehouseOrg, false, "driver"]
     );
   });
+
+  test("in Pharmacy or Warehouse mode the owner is the test organization's manager", () => {
+    const pharmacy = toUser(accessFor("main_admin", { mode: "pharmacy" }));
+    assert.deepEqual(
+      [pharmacy.isMainAdmin, pharmacy.workspaceMode, pharmacy.isPharmacyStaff, pharmacy.isManager, pharmacy.pharmacyId, pharmacy.role],
+      [true, "pharmacy", true, true, IDS.pharmacy, "pharmacy_staff"]
+    );
+    const warehouse = toUser(accessFor("main_admin", { mode: "warehouse" }));
+    assert.deepEqual(
+      [warehouse.isWarehouseStaff, warehouse.isManager, warehouse.warehouseId, warehouse.deliveryOrgId, warehouse.isPharmacyStaff],
+      [true, true, IDS.warehouse, IDS.warehouseOrg, false]
+    );
+  });
 });

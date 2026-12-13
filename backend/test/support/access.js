@@ -21,14 +21,19 @@ const ORG_TYPE = {
 // role: an organization role above ("delivery_operator" is a warehouse's
 // Driver), "main_admin" (the platform owner), or "user" (an account in no
 // organization). state overrides the computed state, for example "inactive"
-// or "pending".
+// or "pending". mode: "pharmacy" or "warehouse" gives the Main Admin that test
+// mode (the test organization's manager).
 function accessFor(
   role,
-  { userId = "user-1", pharmacyId = IDS.pharmacy, warehouseId = IDS.warehouse, warehouseOrgId = IDS.warehouseOrg, state } = {}
+  { userId = "user-1", pharmacyId = IDS.pharmacy, warehouseId = IDS.warehouse, warehouseOrgId = IDS.warehouseOrg, state, mode } = {}
 ) {
+  if (role === "main_admin" && mode) {
+    const manager = accessFor(`${mode}_manager`, { userId, pharmacyId, warehouseId, warehouseOrgId, state });
+    return { ...manager, platformRole: "main_admin", workspaceMode: mode, organization: { ...manager.organization, isTest: true } };
+  }
   const base = { userId, email: `${userId}@test.local`, fullName: "Test User", profileStatus: state === "inactive" ? "inactive" : "active" };
   if (role === "main_admin") {
-    return { ...base, platformRole: role, state: state ?? "platform", membership: null, organization: null };
+    return { ...base, platformRole: role, workspaceMode: "platform", state: state ?? "platform", membership: null, organization: null };
   }
   const type = ORG_TYPE[role];
   if (!type) return { ...base, platformRole: null, state: state ?? "no_organization", membership: null, organization: null };

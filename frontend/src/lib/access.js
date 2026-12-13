@@ -13,7 +13,8 @@ export const isUsable = (access) => USABLE_STATES.includes(access?.state);
 // Role name the pages and navigation check: pharmacy_staff (pharmacy
 // managers and staff), warehouse_manager, warehouse_staff, driver (a
 // warehouse's Driver, who uses the Driver Portal only), main_admin (the
-// platform owner), or user (no access).
+// platform owner), or user (no access). In Pharmacy or Warehouse mode the
+// Main Admin's state is 'active' and the role is the test organization's.
 export function legacyRole(access) {
   if (access?.state === "platform") return access.platformRole;
   if (access?.state !== "active") return "user";

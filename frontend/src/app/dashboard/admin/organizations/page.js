@@ -37,7 +37,7 @@ export default async function OrganizationsPage({ searchParams }) {
   const supabase = await createClient();
   let query = supabase
     .from("organizations")
-    .select("id, name, type, status, contact_person, email, created_at, members:organization_memberships(status)")
+    .select("id, name, type, status, is_test, contact_person, email, created_at, members:organization_memberships(status)")
     .order("name");
   if (type) query = query.eq("type", type);
   if (status) query = query.eq("status", status);
@@ -55,7 +55,7 @@ export default async function OrganizationsPage({ searchParams }) {
             {org.name}
           </Link>
         ),
-        type: organizationTypeLabel(org.type),
+        type: org.is_test ? `${organizationTypeLabel(org.type)} (your test organization)` : organizationTypeLabel(org.type),
         status: <MappedStatus map={ORGANIZATION_STATUS} status={org.status} />,
         members,
         registered: formatDate(org.created_at),

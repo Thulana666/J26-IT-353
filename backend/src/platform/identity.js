@@ -26,8 +26,12 @@
 //                    Portal only
 //   deliveryOrgId    the warehouse organization of a warehouse member or
 //                    driver: it owns the fleet and carries its own shipments
-//   isMainAdmin      the platform owner: platform administration only, no
-//                    pharmacy or warehouse data
+//   isMainAdmin      the platform owner: platform administration, no real
+//                    pharmacy's or warehouse's data. In Pharmacy or Warehouse
+//                    mode (workspaceMode) the owner is also the manager of
+//                    the test organization of that type (state 'active'),
+//                    and every flag above follows that membership.
+//   workspaceMode    the owner's mode: platform | pharmacy | warehouse
 //   isAdmin          always false: the old all-access admin role is gone
 //   role             legacy role name for code and messages that still use it:
 //                    pharmacy_staff, warehouse_staff, driver, main_admin, user
@@ -68,6 +72,7 @@ function toUser(access) {
     isActive: usable,
     platformRole: access.platformRole ?? null,
     isMainAdmin: access.platformRole === "main_admin",
+    workspaceMode: access.workspaceMode ?? null,
     isAdmin: false,
     organization: org,
     orgRole: member ? access.membership.role : null,

@@ -48,8 +48,9 @@ const none = Promise.resolve([null, null]);
 
 export default async function DashboardPage() {
   const { user, profile, access } = await requireUser();
-  // The platform owner has no organization workspace: the console is home.
-  if (access?.platformRole === "main_admin") redirect("/dashboard/admin");
+  // The platform owner's home is the console, except in Pharmacy or Warehouse
+  // mode (a test organization's workspace).
+  if (access?.platformRole === "main_admin" && access.state === "platform") redirect("/dashboard/admin");
   const displayName = profile?.full_name || user.email;
   const role = profile?.status === "active" ? profile.role : null;
 

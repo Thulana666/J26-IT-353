@@ -51,6 +51,8 @@ export const AUDIT_ACTIONS = {
   "organization.registered": "Organization registered",
   "organization.status_changed": "Organization status changed",
   "organization.merged": "Delivery organization merged into a warehouse",
+  "organization.test_created": "Test organization created",
+  "workspace_mode.changed": "Main Admin switched mode",
   "member.added": "Member added",
   "member.updated": "Member changed",
   "account.status_changed": "Account status changed",
