@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BuildingIcon, ClockIcon, HistoryIcon, UsersIcon } from "lucide-react";
+import { ClockIcon, HistoryIcon, PillBottleIcon, TruckIcon, UsersIcon, WarehouseIcon } from "lucide-react";
 import { setOrganizationStatusAction } from "@/app/dashboard/admin/actions";
 import { MappedStatus } from "@/components/admin/status";
 import { EmptyState, ErrorState } from "@/components/app/states";
@@ -42,16 +42,35 @@ export default async function RegistrationsPage() {
       .eq("status", "pending")
       .order("created_at"),
   ]);
-  const activeOrgs = (overview?.organizations ?? []).filter((g) => g.status === "active").reduce((n, g) => n + g.count, 0);
+  // Organizations of one type: active, and waiting for approval.
+  const countOf = (type, status) =>
+    (overview?.organizations ?? []).find((g) => g.type === type && g.status === status)?.count ?? 0;
+  const typeCard = (type, label, icon) => (
+    <StatCard
+      label={label}
+      value={countOf(type, "active")}
+      icon={icon}
+      href={`/dashboard/admin/organizations?type=${type}`}
+      hint={`${countOf(type, "pending")} waiting for approval`}
+    />
+  );
 
   return (
     <>
       <PageHeader title="Registrations" description={page?.description} mock={false} />
 
       {overview && (
-        <section aria-label="Platform figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Waiting for approval" value={overview.registrations.pending} icon={ClockIcon} tone={overview.registrations.pending ? "warning" : undefined} />
-          <StatCard label="Active organizations" value={activeOrgs} icon={BuildingIcon} href="/dashboard/admin/organizations" hint={`${overview.registrations.last30Days} registered in the last 30 days`} />
+        <section aria-label="Platform figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <StatCard
+            label="Waiting for approval"
+            value={overview.registrations.pending}
+            icon={ClockIcon}
+            tone={overview.registrations.pending ? "warning" : undefined}
+            hint={`${overview.registrations.last30Days} registered in the last 30 days`}
+          />
+          {typeCard("pharmacy", "Active pharmacies", PillBottleIcon)}
+          {typeCard("warehouse", "Active warehouses", WarehouseIcon)}
+          {typeCard("delivery", "Active delivery organizations", TruckIcon)}
           <StatCard label="Accounts" value={overview.accounts.total} icon={UsersIcon} href="/dashboard/admin/users" hint={`${overview.accounts.withoutOrganization} not in an organization`} />
           <StatCard label="Audit events, last 7 days" value={overview.auditEvents7Days} icon={HistoryIcon} href="/dashboard/admin/audit" />
         </section>
