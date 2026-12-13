@@ -44,3 +44,12 @@ export const requireSignedIn = cache(async () => {
   const { data: access } = await supabase.rpc("my_access");
   return { user: { id: data.claims.sub, email: data.claims.email }, access };
 });
+
+// Platform console pages: the signed-in user must hold this platform role
+// (main_admin or super_admin). Others go back to their dashboard. Row level
+// security and the database functions check the role again.
+export async function requirePlatformRole(platformRole) {
+  const result = await requireUser();
+  if (result.access?.platformRole !== platformRole) redirect("/dashboard");
+  return result;
+}

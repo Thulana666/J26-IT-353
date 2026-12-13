@@ -1,7 +1,9 @@
 import {
   ArrowLeftRight,
+  BarChart3,
   Bell,
   Boxes,
+  BadgeDollarSign,
   Building2,
   CalendarClock,
   ChartLine,
@@ -9,6 +11,7 @@ import {
   Cpu,
   Earth,
   FileText,
+  FileChartColumn,
   FlaskConical,
   History,
   IdCard,
@@ -22,6 +25,7 @@ import {
   QrCode,
   Receipt,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Thermometer,
   TrendingUp,
@@ -29,6 +33,7 @@ import {
   Truck,
   Undo2,
   UserCog,
+  Users,
   Warehouse,
 } from "lucide-react";
 import { visibleNav } from "@/lib/navigation";
@@ -42,11 +47,35 @@ import { visibleNav } from "@/lib/navigation";
 // own menu entry), used for the active state and the breadcrumb.
 // `visibleWith`: show the item whenever this other route is visible (for
 // pages that are not in lib/navigation.js).
+// `notImplemented`: a feature of the workspace that does not exist yet; shown
+// disabled with that label, never as a link.
 export const NAV_SECTIONS = [
   {
     id: "overview",
     title: "Overview",
     items: [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }],
+  },
+  {
+    id: "platform-admin",
+    title: "Platform administration",
+    items: [
+      { label: "Registrations", href: "/dashboard/admin", icon: ShieldCheck },
+      {
+        label: "Organizations",
+        href: "/dashboard/admin/organizations",
+        icon: Building2,
+      },
+      { label: "Users", href: "/dashboard/admin/users", icon: Users },
+      { label: "Audit log", href: "/dashboard/admin/audit", icon: History },
+    ],
+  },
+  {
+    id: "platform",
+    title: "Platform",
+    items: [
+      { label: "Overview", href: "/dashboard/platform", icon: BarChart3 },
+      { label: "Settings", href: "/dashboard/platform/settings", icon: Settings },
+    ],
   },
   {
     id: "warehouse",
@@ -94,6 +123,8 @@ export const NAV_SECTIONS = [
       { label: "Returns", href: "/dashboard/pharmacy/returns", icon: Undo2 },
       { label: "Discrepancies", href: "/dashboard/pharmacy/discrepancies", icon: TriangleAlert },
       { label: "Alerts", href: "/dashboard/pharmacy/alerts", icon: Bell },
+      { label: "Price prediction", id: "pharmacy-price-prediction", icon: BadgeDollarSign, notImplemented: true, visibleWith: "/dashboard/pharmacy" },
+      { label: "Reports", id: "pharmacy-reports", icon: FileChartColumn, notImplemented: true, visibleWith: "/dashboard/pharmacy" },
     ],
   },
   {
@@ -118,7 +149,7 @@ export const NAV_SECTIONS = [
   },
   {
     id: "admin",
-    title: "Administration",
+    title: "Settings",
     items: [
       { label: "Warehouse setup", href: "/dashboard/warehouse/settings", icon: Building2 },
       { label: "Staff", href: "/dashboard/warehouse/staff", icon: UserCog },
@@ -162,6 +193,7 @@ export function findNavItem(pathname) {
   let bestLength = -1;
   for (const section of NAV_SECTIONS) {
     for (const item of section.items) {
+      if (item.notImplemented) continue;
       if (item.href === pathname) return { section, item };
       for (const path of [item.href, ...(item.also ?? [])]) {
         if (path !== "/dashboard" && matchesPath(pathname, path) && path.length > bestLength) {

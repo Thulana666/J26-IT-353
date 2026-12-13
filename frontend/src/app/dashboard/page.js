@@ -9,6 +9,7 @@ import {
   TruckIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { coldChainApi } from "@/lib/cold-chain/api";
 import { limitState } from "@/lib/cold-chain/format";
@@ -46,7 +47,10 @@ const outsideLimits = (s) =>
 const none = Promise.resolve([null, null]);
 
 export default async function DashboardPage() {
-  const { user, profile } = await requireUser();
+  const { user, profile, access } = await requireUser();
+  // Platform administrators have no organization workspace: their console is their home.
+  if (access?.platformRole === "main_admin") redirect("/dashboard/admin");
+  if (access?.platformRole === "super_admin") redirect("/dashboard/platform");
   const displayName = profile?.full_name || user.email;
   const role = profile?.status === "active" ? profile.role : null;
 

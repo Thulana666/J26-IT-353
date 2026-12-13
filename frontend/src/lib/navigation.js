@@ -10,6 +10,11 @@ const COLD_CHAIN_MANAGER_ROLES = ["delivery_manager"];
 const WAREHOUSE_ROLES = ["warehouse_staff"];
 // The legacy staff page (profiles.role) is superseded by organization members.
 const NOBODY = [];
+// Platform consoles: the Main Admin reviews registrations and manages
+// organizations and accounts; the Super Admin sees platform totals and
+// settings only.
+const MAIN_ADMIN = ["main_admin"];
+const SUPER_ADMIN = ["super_admin"];
 
 // Sidebar navigation for the whole dashboard. Each system module is a
 // top-level entry; modules with several pages list them under `items`.
@@ -18,6 +23,64 @@ export const dashboardNav = [
     title: "Dashboard",
     href: "/dashboard",
     icon: "layout-grid",
+  },
+  {
+    title: "Platform administration",
+    href: "/dashboard/admin",
+    icon: "shield-check",
+    description: "Registration review, organizations, accounts and the audit log.",
+    items: [
+      {
+        title: "Registrations",
+        href: "/dashboard/admin",
+        icon: "shield-check",
+        roles: MAIN_ADMIN,
+        description: "Organizations waiting for approval, and platform totals.",
+      },
+      {
+        title: "Organizations",
+        href: "/dashboard/admin/organizations",
+        icon: "pharmacy",
+        roles: MAIN_ADMIN,
+        description: "Every pharmacy, warehouse and delivery organization: status, members and history.",
+      },
+      {
+        title: "Users",
+        href: "/dashboard/admin/users",
+        icon: "users",
+        roles: MAIN_ADMIN,
+        description: "Every account, its organization and role, and its status.",
+      },
+      {
+        title: "Audit log",
+        href: "/dashboard/admin/audit",
+        icon: "history",
+        roles: MAIN_ADMIN,
+        description: "Who did what and when, across the platform.",
+      },
+    ],
+  },
+  {
+    title: "Platform",
+    href: "/dashboard/platform",
+    icon: "shield-check",
+    description: "Platform totals and settings.",
+    items: [
+      {
+        title: "Overview",
+        href: "/dashboard/platform",
+        icon: "chart-column-increasing",
+        roles: SUPER_ADMIN,
+        description: "Totals across the platform. Counts only: no organization's records.",
+      },
+      {
+        title: "Settings",
+        href: "/dashboard/platform/settings",
+        icon: "settings",
+        roles: SUPER_ADMIN,
+        description: "Registration approval and inspection session length.",
+      },
+    ],
   },
   {
     title: "Medicine Impact",

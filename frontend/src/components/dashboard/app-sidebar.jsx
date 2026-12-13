@@ -118,7 +118,16 @@ export function AppSidebar({ role = null }) {
           const open = isRail || !collapsed.has(section.id);
           const items = (
             <SidebarMenu>
-              {section.items.map((item) => (
+              {section.items.map((item) =>
+                item.notImplemented ? (
+                  <SidebarMenuItem key={item.id}>
+                    <SidebarMenuButton aria-disabled="true" tooltip={`${item.label} (not implemented)`} className="cursor-default opacity-60 hover:bg-transparent">
+                      <item.icon aria-hidden="true" />
+                      <span>{item.label}</span>
+                      <span className="ml-auto text-[10px] tracking-wide text-muted-foreground uppercase">Not implemented</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ) : (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     isActive={activeHref === item.href}
@@ -129,7 +138,8 @@ export function AppSidebar({ role = null }) {
                     <span>{item.label}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-              ))}
+                )
+              )}
             </SidebarMenu>
           );
 
