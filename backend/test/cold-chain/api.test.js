@@ -450,6 +450,28 @@ describe("user routes", () => {
     assert.equal((await asUser(`/shipments/${SHIPMENT_ID}`)).status, 403);
   });
 
+  test("trip report: every reading of the trip in pages, for staff who can see it", async () => {
+    const start = Date.now() - 2000 * MIN;
+    const row = (i) => ({ recorded_at: iso(start + i * MIN), temperature_c: i === 5 ? "9.10" : "5.00", humidity_pct: null, latitude: null, longitude: null, speed_kmh: null, quality_flags: [] });
+    userWorld({ role: "warehouse_staff" });
+    const base = respond;
+    respond = (q) =>
+      q.table === "cold_chain_readings"
+        ? { data: filterValue(q, "gt", "recorded_at") ? [row(1000), row(1001)] : Array.from({ length: 1000 }, (_, i) => row(i)), error: null }
+        : base(q);
+    const { status, body } = await asUser(`/shipments/${SHIPMENT_ID}/report`);
+    assert.equal(status, 200);
+    assert.equal(body.report.readings.count, 1002);
+    assert.deepEqual([body.report.temperature.max, body.report.temperature.outside, body.report.readings.missingHumidity], [9.1, 1, 1002]);
+    const pages = queries("cold_chain_readings", "select");
+    assert.equal(pages.length, 2);
+    assert.equal(filterValue(pages[1], "gt", "recorded_at"), row(999).recorded_at, "the next page starts after the last sensor time");
+    assert.equal(body.truncated, false);
+
+    userWorld({ role: "pharmacy_staff", pharmacyId: PH2 });
+    assert.equal((await asUser(`/shipments/${SHIPMENT_ID}/report`)).status, 404);
+  });
+
   test("invalid ids and unknown paths are answered as JSON", async () => {
     userWorld({ role: "admin" });
     const badId = await asUser("/shipments/SH-000001");

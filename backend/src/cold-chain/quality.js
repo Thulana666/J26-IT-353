@@ -38,6 +38,7 @@ const hasFix = (reading) =>
 
 // Flags for new readings sorted oldest first (recordedAt in epoch ms).
 // previous: the stored reading just before the first new one, if any.
+// receivedAtMs: when the batch arrived, unless a reading has its own receivedAt.
 function qualityFlags(readings, { previous = null, intervalSeconds, receivedAtMs, deliveredAt = null }) {
   const delayedAfterMs = Math.max(INGEST.delayedUploadMs, 3 * intervalSeconds * 1000);
   const deliveredMs = deliveredAt ? Date.parse(deliveredAt) : null;
@@ -45,7 +46,7 @@ function qualityFlags(readings, { previous = null, intervalSeconds, receivedAtMs
 
   return readings.map((reading) => {
     const flags = [];
-    if (receivedAtMs - reading.recordedAt > delayedAfterMs) flags.push("delayed_upload");
+    if ((reading.receivedAt ?? receivedAtMs) - reading.recordedAt > delayedAfterMs) flags.push("delayed_upload");
     if (hasFix(reading)) {
       if (lastFix) {
         const km = haversineKm(lastFix, reading);

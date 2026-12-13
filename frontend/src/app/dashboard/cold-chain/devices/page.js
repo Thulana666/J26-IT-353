@@ -1,16 +1,19 @@
 import Link from "next/link";
-import { setDeviceActiveAction } from "@/app/dashboard/cold-chain/actions";
 import { coldChainApi } from "@/lib/cold-chain/api";
-import { formatDateTime } from "@/lib/cold-chain/format";
+import { formatAge } from "@/lib/cold-chain/format";
 import { getViewer, safe } from "@/lib/warehouse/page-data";
-import { ToneBadge } from "@/components/cold-chain/badges";
-import { RegisterDeviceForm, RotateKeyButton } from "@/components/cold-chain/device-forms";
+import { RegisterDeviceForm } from "@/components/cold-chain/device-forms";
+import { DeviceCard, FleetSection, StatRow } from "@/components/cold-chain/fleet-cards";
+import { FormSheet } from "@/components/cold-chain/form-sheet";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { InlineAction } from "@/components/pharmacy/forms";
-import { EmptyState, LoadError } from "@/components/pharmacy/ui";
+import { StatCard } from "@/components/dashboard/stat-card";
+import { ActivityIcon } from "@/components/icons/activity";
+import { CircleCheckIcon } from "@/components/icons/circle-check";
+import { LayoutGridIcon } from "@/components/icons/layout-grid";
+import { RefreshCwIcon } from "@/components/icons/refresh-cw";
+import { LoadError } from "@/components/pharmacy/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const metadata = { title: "Sensor devices | PharmaTwin" };
 
@@ -24,119 +27,95 @@ Content-Type: application/json
 { "recordedAt": "2026-10-17T03:00:00Z", "temperatureC": 5.4, "humidityPct": 62.1,
   "latitude": 6.9271, "longitude": 79.8612, "speedKmh": 38.5 }`;
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function DeviceStats({ devices, now }) {
+  const count = (test) => devices.filter(test).length;
+  const total = devices.length;
+  const active = count((d) => d.isActive);
+  const simulators = count((d) => d.deviceType === "simulator");
+  const latest = devices.filter((d) => d.lastSeenAt).sort((a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt))[0];
+  return (
+    <StatRow>
+      <StatCard label="Active" value={active} hint={`of ${plural(total, "device")} · ${total - active} deactivated`} icon={CircleCheckIcon} />
+      <StatCard label="Reporting now" value={count((d) => d.activeShipment)} hint="assigned to a monitored shipment" icon={ActivityIcon} />
+      <StatCard label="ESP32 loggers" value={total - simulators} hint={`${plural(simulators, "simulator")} for test data`} icon={LayoutGridIcon} />
+      <StatCard
+        label="Latest reading"
+        value={latest ? formatAge(Math.max(0, Math.round((now - Date.parse(latest.lastSeenAt)) / 1000))) : "None yet"}
+        hint={latest ? `from ${latest.deviceCode}` : "no device has sent readings"}
+        icon={RefreshCwIcon}
+      />
+    </StatRow>
+  );
+}
+
+// Devices and trucks, with the time they were loaded (for "3 h ago").
+async function loadDevices() {
+  const [[data, error], [trucksData, trucksError]] = await Promise.all([safe(coldChainApi("/devices")), safe(coldChainApi("/trucks"))]);
+  return { data, error, trucksData, trucksError, now: Date.now() };
+}
+
 export default async function DevicesPage() {
   const { profile } = await getViewer();
   const canView = profile?.status === "active" && MANAGER_ROLES.includes(profile.role);
   const isAdmin = canView && profile.role === "admin";
-
-  const header = (
-    <PageHeader title="Sensor devices" description="ESP32 loggers and development simulators that send cold-chain readings." mock={false}>
-      <Button variant="outline" nativeButton={false} render={<Link href="/dashboard/cold-chain/start" />}>
-        Start monitoring
-      </Button>
-    </PageHeader>
+  const title = "Sensor devices";
+  const description = "ESP32 loggers and development simulators that send cold-chain readings.";
+  const startMonitoring = (
+    <Button variant="outline" nativeButton={false} render={<Link href="/dashboard/cold-chain/start" />}>
+      Start monitoring
+    </Button>
   );
   if (!canView) {
     return (
       <>
-        {header}
+        <PageHeader title={title} description={description} mock={false}>
+          {startMonitoring}
+        </PageHeader>
         <LoadError title="Not available for your role" message="Only admins and warehouse staff can see sensor devices." />
       </>
     );
   }
 
-  const [data, error] = await safe(coldChainApi("/devices"));
+  const { data, error, trucksData, trucksError, now } = await loadDevices();
+  const devices = data?.devices ?? [];
+  // The truck each device is installed in; unknown (undefined) if trucks could not be loaded.
+  const installedIn = new Map((trucksData?.trucks ?? []).filter((t) => t.device).map((t) => [t.device.id, t]));
+  const truckOf = (device) => (trucksError ? undefined : (installedIn.get(device.id) ?? null));
 
   return (
     <>
-      {header}
-
-      {isAdmin && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Register a device</CardTitle>
-            <CardDescription>
-              Each device gets its own key, shown once. The backend stores only its hash, never the Supabase secret key; a device
-              can only post readings for the shipment it is assigned to.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+      <PageHeader title={title} description={description} mock={false}>
+        {startMonitoring}
+        {isAdmin && (
+          <FormSheet
+            label="Register device"
+            icon="plus"
+            variant="default"
+            size="default"
+            title="Register a device"
+            description="Each device gets its own key, shown once. The backend stores only its hash, never the Supabase secret key; a device can only post readings for the shipment it is assigned to."
+          >
             <RegisterDeviceForm />
-          </CardContent>
-        </Card>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Devices</CardTitle>
-          <CardDescription>
-            {isAdmin ? "Deactivate a device to refuse its readings; rotate its key if it may have leaked." : "Only admins can register devices or change their keys."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {error ? (
-            <LoadError title="Devices could not be loaded" message={error} />
-          ) : data.devices.length === 0 ? (
-            <EmptyState title="No devices registered yet" />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Device</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Last reading</TableHead>
-                  <TableHead>Reporting for</TableHead>
-                  {isAdmin && <TableHead>Actions</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.devices.map((device) => (
-                  <TableRow key={device.id}>
-                    <TableCell>
-                      <div className="font-mono text-sm">{device.deviceCode}</div>
-                      {device.name && <div className="text-xs text-muted-foreground">{device.name}</div>}
-                    </TableCell>
-                    <TableCell>
-                      {device.deviceType === "simulator" ? <ToneBadge tone="violet">Simulator</ToneBadge> : <ToneBadge tone="blue">ESP32</ToneBadge>}
-                    </TableCell>
-                    <TableCell>{device.isActive ? <ToneBadge tone="green">Active</ToneBadge> : <ToneBadge tone="gray">Deactivated</ToneBadge>}</TableCell>
-                    <TableCell>
-                      {device.lastSeenAt ? (
-                        <span className="text-sm">{formatDateTime(device.lastSeenAt)}</span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Never</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {device.activeShipment ? (
-                        <Link href={`/dashboard/cold-chain/${device.activeShipment.shipmentId}`} className="font-medium underline-offset-4 hover:underline">
-                          {device.activeShipment.shipmentNumber}
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Free</span>
-                      )}
-                    </TableCell>
-                    {isAdmin && (
-                      <TableCell className="min-w-64 align-top whitespace-normal">
-                        <div className="flex flex-col items-start gap-2">
-                          <InlineAction
-                            action={setDeviceActiveAction}
-                            fields={{ deviceId: device.id, isActive: String(!device.isActive) }}
-                            label={device.isActive ? "Deactivate" : "Activate"}
-                            confirm={device.isActive ? `Deactivate ${device.deviceCode}? Its readings are refused until it is activated again.` : undefined}
-                          />
-                          <RotateKeyButton deviceId={device.id} deviceCode={device.deviceCode} />
-                        </div>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+          </FormSheet>
+        )}
+      </PageHeader>
+      {!error && devices.length > 0 && <DeviceStats devices={devices} now={now} />}
+      <FleetSection
+        title="Devices"
+        description={
+          isAdmin ? "Deactivate a device to refuse its readings; rotate its key if it may have leaked." : "Only admins can register devices or change their keys."
+        }
+        count={devices.length}
+        error={error}
+        errorTitle="Devices could not be loaded"
+        emptyTitle="No devices registered yet"
+      >
+        {devices.map((device) => (
+          <DeviceCard key={device.id} device={device} truck={truckOf(device)} isAdmin={isAdmin} now={now} />
+        ))}
+      </FleetSection>
 
       <Card>
         <CardHeader>

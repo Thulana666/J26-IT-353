@@ -2,13 +2,16 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { registerDeviceAction, rotateDeviceKeyAction } from "@/app/dashboard/cold-chain/actions";
+import { useHoldSheetOpen } from "@/components/cold-chain/form-sheet";
 import { FormMessage, SelectField, TextField } from "@/components/pharmacy/forms";
 import { Button } from "@/components/ui/button";
 
 // Shows a newly issued device key once. The backend stores only its hash, and
 // the key lives only in this component's state, so leaving or reloading the
-// page drops it.
+// page drops it. Inside a FormSheet, the sheet stays open until "I have
+// stored the key", so a stray click cannot lose the key.
 export function KeyReveal({ deviceCode, deviceKey, onDone }) {
+  useHoldSheetOpen();
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -58,12 +61,13 @@ export function RegisterDeviceForm() {
   return (
     <div className="flex flex-col gap-3">
       <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <TextField id="deviceCode" label="Device code" required placeholder="ESP32-001" hint="3-40 letters, digits, - or _; sent as X-Device-Id." />
           <TextField id="name" label="Name" placeholder="Reefer truck 1 logger" />
           <SelectField
             id="deviceType"
             label="Type"
+            className="sm:col-span-2"
             defaultValue="esp32"
             options={[
               { value: "esp32", label: "ESP32 sensor logger" },
