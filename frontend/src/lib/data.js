@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { demand, events, forecasts, medicineImpacts } from "@/lib/mock-data";
+import { MAX_PERIOD, toEvents, toReports } from "@/lib/event-intel";
 import { NEWS_PER_PAGE, NEWS_COLUMNS, applyNewsQuery, toNewsItem } from "@/lib/news";
 
 // Data access for the dashboard. Functions backed by Supabase use the
@@ -249,6 +250,84 @@ export async function getDetectedEvents() {
         .filter(Boolean),
       articleCount: row.articles?.[0]?.count ?? 0,
     })),
+  };
+}
+
+// Event Overview: analysed reports of events in Sri Lanka from the last year,
+// the detected events they belong to, and any stored medicine impacts.
+export async function getEventOverview() {
+  const supabase = await createClient();
+  const now = Date.now();
+  const since = new Date(now - MAX_PERIOD * 86_400_000).toISOString();
+  const directReports = (columns) =>
+    supabase
+      .from("event_articles")
+      .select(columns)
+      .eq("processing_status", "processed")
+      .eq("sri_lanka_relevance", "direct")
+      .not("event_id", "is", null)
+      .gte("published_at", since)
+      .order("published_at", { ascending: false })
+      .order("id");
+
+  const articles = [];
+  for (let from = 0; ; from += INDEX_BATCH_SIZE) {
+    const { data, error } = await directReports(
+      `id, event_id, title, url, published_at, needs_review,
+       alerts:analysis->rules->entities->severity_indicators, places:analysis->rules->entities->sri_lanka_locations,
+       source:data_sources (name)`
+    ).range(from, from + INDEX_BATCH_SIZE - 1);
+    if (error) {
+      if (isMissingColumn(error)) return { migrationMissing: true, now, events: [], reports: [], impacts: [], demandRecords: 0 };
+      throw new Error(`Could not load event reports: ${error.message}`);
+    }
+    articles.push(...data);
+    if (data.length < INDEX_BATCH_SIZE) break;
+  }
+
+  // The text is needed only to see what a report says about the districts it names.
+  const withDistrict = articles.filter((a) => a.places?.some((p) => p.type === "district")).map((a) => a.id);
+  const textBatches = [];
+  for (let from = 0; from < withDistrict.length; from += 100) {
+    textBatches.push(supabase.from("event_articles").select("id, summary, content").in("id", withDistrict.slice(from, from + 100)));
+  }
+
+  const [eventRows, impactRows, demandRows, ...textRows] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, severity, analysis, disease:diseases (name)")
+      .eq("generated_by", "nlp_pipeline")
+      .eq("sri_lanka_relevance", "direct")
+      .order("started_at", { ascending: false })
+      .limit(INDEX_BATCH_SIZE),
+    supabase
+      .from("event_medicine_impacts")
+      .select("id, event_id, medicine_name, impact_direction, notes, category:medicine_categories (name)"),
+    supabase.from("demand_records").select("id", { count: "exact", head: true }),
+    ...textBatches,
+  ]);
+  const results = [["events", eventRows], ["medicine impacts", impactRows], ["demand records", demandRows], ...textRows.map((r) => ["report texts", r])];
+  for (const [what, { error }] of results) {
+    if (error) throw new Error(`Could not load ${what}: ${error.message}`);
+  }
+
+  const content = new Map(textRows.flatMap((r) => r.data).map((row) => [row.id, row]));
+  const linked = new Set(articles.map((a) => a.event_id));
+  const events = toEvents(eventRows.data.filter((row) => linked.has(row.id)));
+  return {
+    migrationMissing: false,
+    now,
+    events,
+    reports: toReports(articles.map((a) => ({ ...a, ...content.get(a.id) })), events),
+    impacts: impactRows.data
+      .filter((row) => linked.has(row.event_id))
+      .map((row) => ({
+        eventId: row.event_id,
+        category: row.medicine_name ?? row.category?.name ?? "Unnamed category",
+        direction: row.impact_direction,
+        why: row.notes,
+      })),
+    demandRecords: demandRows.count ?? 0,
   };
 }
 
