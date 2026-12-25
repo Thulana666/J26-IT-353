@@ -1,10 +1,19 @@
-const PHARMACY_ROLES = ["admin", "pharmacy_staff"];
-// Cold-chain shipments are warehouse -> pharmacy deliveries: both sides see them.
-// The warehouse side starts monitoring and manages the sensor devices.
-const COLD_CHAIN_ROLES = ["admin", "warehouse_staff", "pharmacy_staff"];
-const COLD_CHAIN_MANAGER_ROLES = ["admin", "warehouse_staff"];
-const WAREHOUSE_ROLES = ["admin", "warehouse_staff"];
-const ADMIN_ROLES = ["admin"];
+// Roles are those derived from the organization membership (lib/access.js).
+const PHARMACY_ROLES = ["pharmacy_staff"];
+// Cold-chain shipments are warehouse -> pharmacy deliveries run by the
+// warehouse itself: both see them. Warehouse staff start monitoring at
+// dispatch; the warehouse's managers run the drivers, trucks, sensor devices
+// and trips. Drivers use the Driver Portal, not the dashboard.
+const COLD_CHAIN_ROLES = ["warehouse_manager", "warehouse_staff", "pharmacy_staff"];
+const COLD_CHAIN_START_ROLES = ["warehouse_manager", "warehouse_staff"];
+const COLD_CHAIN_MANAGER_ROLES = ["warehouse_manager"];
+const WAREHOUSE_ROLES = ["warehouse_manager", "warehouse_staff"];
+// The legacy staff page (profiles.role) is superseded by organization members.
+const NOBODY = [];
+// Platform console: the Main Admin (platform owner) reviews registrations,
+// manages organizations and accounts, and sees platform totals and settings.
+// No pharmacy or warehouse records.
+const MAIN_ADMIN = ["main_admin"];
 
 // Sidebar navigation for the whole dashboard. Each system module is a
 // top-level entry; modules with several pages list them under `items`.
@@ -13,6 +22,64 @@ export const dashboardNav = [
     title: "Dashboard",
     href: "/dashboard",
     icon: "layout-grid",
+  },
+  {
+    title: "Platform administration",
+    href: "/dashboard/admin",
+    icon: "shield-check",
+    description: "Registration review, organizations, accounts and the audit log.",
+    items: [
+      {
+        title: "Registrations",
+        href: "/dashboard/admin",
+        icon: "shield-check",
+        roles: MAIN_ADMIN,
+        description: "Organizations waiting for approval, and platform totals.",
+      },
+      {
+        title: "Organizations",
+        href: "/dashboard/admin/organizations",
+        icon: "pharmacy",
+        roles: MAIN_ADMIN,
+        description: "Every pharmacy and warehouse: status, members and history.",
+      },
+      {
+        title: "Users",
+        href: "/dashboard/admin/users",
+        icon: "users",
+        roles: MAIN_ADMIN,
+        description: "Every account, its organization and role, and its status.",
+      },
+      {
+        title: "Audit log",
+        href: "/dashboard/admin/audit",
+        icon: "history",
+        roles: MAIN_ADMIN,
+        description: "Registrations, approvals, account and setting changes.",
+      },
+    ],
+  },
+  {
+    title: "Platform",
+    href: "/dashboard/platform",
+    icon: "shield-check",
+    description: "Platform totals and settings.",
+    items: [
+      {
+        title: "Overview",
+        href: "/dashboard/platform",
+        icon: "chart-column-increasing",
+        roles: MAIN_ADMIN,
+        description: "Totals across the platform. Counts only: no organization's records.",
+      },
+      {
+        title: "Settings",
+        href: "/dashboard/platform/settings",
+        icon: "settings",
+        roles: MAIN_ADMIN,
+        description: "Whether new registrations need approval.",
+      },
+    ],
   },
   {
     title: "Medicine Impact",
@@ -81,7 +148,7 @@ export const dashboardNav = [
         title: "Create shipment",
         href: "/dashboard/cold-chain/start",
         icon: "package-plus",
-        roles: COLD_CHAIN_MANAGER_ROLES,
+        roles: COLD_CHAIN_START_ROLES,
         description: "Take over a shipment the warehouse dispatched and set its temperature limits.",
       },
       {
@@ -194,14 +261,15 @@ export const dashboardNav = [
         title: "Configuration",
         href: "/dashboard/warehouse/settings",
         icon: "settings",
-        roles: ADMIN_ROLES,
+        // Editing is for the warehouse's managers; the page says so to staff.
+        roles: WAREHOUSE_ROLES,
         description: "Warehouses, zones, racks, storage locations and medicines.",
       },
       {
         title: "Staff",
         href: "/dashboard/warehouse/staff",
         icon: "users",
-        roles: ADMIN_ROLES,
+        roles: NOBODY,
         description: "Staff accounts, roles and access.",
       },
     ],
@@ -275,7 +343,8 @@ export const dashboardNav = [
         icon: "bell",
         roles: PHARMACY_ROLES,
         description: "Low stock, reorder, near-expiry and expired stock.",
-      },
+      },
+
       {
         title: "Settings",
         href: "/dashboard/pharmacy/settings",

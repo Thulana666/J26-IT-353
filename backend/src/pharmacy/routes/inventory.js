@@ -3,12 +3,12 @@
 // GET  /                       products with batch-level stock (?q=&stock=&expiry=)
 // GET  /lookup?code=           barcode / batch number / warehouse QR / name -> product + batches (FEFO)
 // GET  /products/:medicineId   product details, batches, stock movements, recent sales
-// POST /adjust                 stock count correction (admin)
+// POST /adjust                 stock count correction (manager)
 
 const express = require("express");
 const { supabase, today, addDays, fetchAll, getInventory, getMedicine, getReorderSettings, getDailyDemand, userNames, MEDICINE_SELECT } = require("../store");
 const { HttpError, unwrap } = require("../errors");
-const { requirePharmacyStaff, requireAdmin, pharmacyScope } = require("../auth");
+const { requirePharmacyStaff, requirePharmacyManager, pharmacyScope } = require("../auth");
 const { parse, z, id, int, text, requiredText } = require("../validation");
 const { toStockRow, toProduct, toMovement, toRecommendation, toDiscrepancy } = require("../mappers");
 const { DISCREPANCY_SELECT, attachHolds } = require("./common");
@@ -253,7 +253,7 @@ const adjustBody = z.object({
   reason: requiredText(300),
 });
 
-router.post("/adjust", requireAdmin, async (req, res) => {
+router.post("/adjust", requirePharmacyManager, async (req, res) => {
   const body = parse(adjustBody, req.body);
   const row = unwrap(
     await supabase.rpc("pharmacy_adjust_stock", {

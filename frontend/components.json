@@ -20,8 +20,5 @@
     "hooks": "@/hooks"
   },
   "menuColor": "default",
-  "menuAccent": "subtle",
-  "registries": {
-    "@lucide-animated": "https://lucide-animated.com/r/{name}.json"
-  }
+  "menuAccent": "subtle"
 }

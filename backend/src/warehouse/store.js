@@ -3,6 +3,7 @@
 const supabase = require("../config/supabase");
 const { HttpError, unwrap } = require("./errors");
 const { toLocation, toStockItem } = require("./mappers");
+const { scopedWarehouseId } = require("../platform/request-scope");
 
 // PostgREST returns at most 1000 rows per request.
 const PAGE_SIZE = 1000;
@@ -38,14 +39,30 @@ const MOVEMENT_SELECT =
   "fefo_compliant, fefo_override_reason, reference, notes, created_at, " +
   "batch:batches(batch_number, expiry_date, medicine:medicines(name, strength))";
 
+// Inside a warehouse user's request (platform/request-scope.js) every reader
+// below returns that warehouse's rows only; another warehouse's id finds nothing.
 async function getWarehouses() {
-  return unwrap(await supabase.from("warehouses").select(WAREHOUSE_SELECT).order("code"));
+  let query = supabase.from("warehouses").select(WAREHOUSE_SELECT).order("code");
+  const scoped = scopedWarehouseId();
+  if (scoped) query = query.eq("id", scoped);
+  return unwrap(await query);
 }
 
 async function getWarehouse(id) {
+  const scoped = scopedWarehouseId();
+  if (scoped && id !== scoped) throw new HttpError(404, "Warehouse not found");
   const row = unwrap(await supabase.from("warehouses").select(WAREHOUSE_SELECT).eq("id", id).maybeSingle());
   if (!row) throw new HttpError(404, "Warehouse not found");
   return row;
+}
+
+// The warehouse to filter by: the request's scope wins; asking for another
+// warehouse inside a scope yields NO_WAREHOUSE (matches nothing).
+const NO_WAREHOUSE = "00000000-0000-0000-0000-000000000000";
+function warehouseFilter(warehouseId) {
+  const scoped = scopedWarehouseId();
+  if (!scoped) return warehouseId;
+  return warehouseId && warehouseId !== scoped ? NO_WAREHOUSE : scoped;
 }
 
 async function getMedicine(id) {
@@ -61,6 +78,7 @@ async function getBatch(id) {
 }
 
 async function getLocations({ warehouseId } = {}) {
+  warehouseId = warehouseFilter(warehouseId);
   const rows = await fetchAll(() => {
     let query = supabase.from("storage_location_overview").select("*").order("storage_location_id");
     if (warehouseId) query = query.eq("warehouse_id", warehouseId);
@@ -73,11 +91,13 @@ async function getLocation(id) {
   const row = unwrap(
     await supabase.from("storage_location_overview").select("*").eq("storage_location_id", id).maybeSingle()
   );
-  if (!row) throw new HttpError(404, "Storage location not found");
+  const scoped = scopedWarehouseId();
+  if (!row || (scoped && row.warehouse_id !== scoped)) throw new HttpError(404, "Storage location not found");
   return toLocation(row);
 }
 
 async function getStock({ warehouseId, medicineId, batchId } = {}) {
+  warehouseId = warehouseFilter(warehouseId);
   const rows = await fetchAll(() => {
     let query = supabase.from("warehouse_stock_overview").select("*").order("stock_id");
     if (warehouseId) query = query.eq("warehouse_id", warehouseId);
@@ -142,6 +162,7 @@ module.exports = {
   getLocations,
   getLocation,
   getStock,
+  warehouseFilter,
   getPeopleNames,
   rpc,
   callMovementFunction,

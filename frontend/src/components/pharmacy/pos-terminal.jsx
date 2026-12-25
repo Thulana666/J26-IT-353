@@ -6,6 +6,7 @@ import { checkoutAction, lookupCodeAction } from "@/app/dashboard/pharmacy/actio
 import { BarcodeInput } from "@/components/pharmacy/barcode-input";
 import { ToneBadge } from "@/components/pharmacy/badges";
 import { FormMessage, selectClass } from "@/components/pharmacy/forms";
+import { IconButton } from "@/components/icon-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -150,7 +151,7 @@ export function PosTerminal({ pharmacy }) {
               <div
                 role="status"
                 className={`rounded-lg border px-3 py-2 text-sm ${
-                  { red: "border-red-200 bg-red-50 text-red-700", amber: "border-amber-200 bg-amber-50 text-amber-900", green: "border-emerald-200 bg-emerald-50 text-emerald-800", blue: "border-sky-200 bg-sky-50 text-sky-900" }[notice.tone]
+                  { red: "border-destructive/25 bg-destructive/8 text-destructive", amber: "border-warning/25 bg-warning/8 text-foreground", green: "border-success/25 bg-success/8 text-success", blue: "border-info/25 bg-info/8 text-foreground" }[notice.tone]
                 }`}
               >
                 {notice.text}
@@ -227,14 +228,14 @@ export function PosTerminal({ pharmacy }) {
                             onChange={(e) => update(l.key, { quantity: e.target.value })}
                           />
                           <span className="text-xs text-muted-foreground">{unitLabel(l.product)}</span>
-                          {over && <p className="text-xs text-red-700">Only {batch.quantityAvailable} available</p>}
+                          {over && <p className="text-xs text-destructive">Only {batch.quantityAvailable} available</p>}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">{formatMoney(batch.unitPrice)}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatMoney(round2(batch.unitPrice * (Number(l.quantity) || 0)))}</TableCell>
                         <TableCell className="pr-4">
-                          <Button variant="ghost" size="icon-sm" onClick={() => remove(l.key)} aria-label={`Remove ${productLabel(l.product)}`}>
-                            <Trash2 size={14} />
-                          </Button>
+                          <IconButton label={`Remove ${productLabel(l.product)}`} variant="ghost" size="icon-sm" onClick={() => remove(l.key)}>
+                            <Trash2 size={14} aria-hidden="true" />
+                          </IconButton>
                         </TableCell>
                       </TableRow>
                     );
@@ -284,7 +285,7 @@ export function PosTerminal({ pharmacy }) {
                 <Label htmlFor="tendered">Cash received</Label>
                 <Input id="tendered" type="number" min={0} step="0.01" value={tendered} onChange={(e) => setTendered(e.target.value)} />
                 {totals.change !== null && (
-                  <span className={`text-sm ${totals.change < 0 ? "text-red-700" : "text-muted-foreground"}`}>
+                  <span className={`text-sm ${totals.change < 0 ? "text-destructive" : "text-muted-foreground"}`}>
                     {totals.change < 0 ? `Short by ${formatMoney(-totals.change)}` : `Change ${formatMoney(totals.change)}`}
                   </span>
                 )}
@@ -334,7 +335,7 @@ function Receipt({ sale, pharmacy }) {
     win.document.close();
   }
   return (
-    <Card className="border-emerald-200">
+    <Card className="border-success/25">
       <CardHeader>
         <CardTitle>Sale {sale.saleNumber} completed</CardTitle>
         <CardDescription>Stock was deducted. Total {formatMoney(sale.totalAmount)}{sale.changeDue ? ` · change ${formatMoney(sale.changeDue)}` : ""}.</CardDescription>

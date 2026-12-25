@@ -10,6 +10,7 @@ const express = require("express");
 const supabase = require("../../src/config/supabase");
 const { installFakeSupabase, filterValue } = require("./fake-supabase");
 const { coldChainRouter } = require("../../src/cold-chain");
+const { accessFor } = require("../support/access");
 
 const USER_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const USER_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -21,10 +22,11 @@ const TRIP_A2 = "11111111-1111-4111-8111-222222222222";
 const TRIP_B = "22222222-2222-4222-8222-222222222222";
 const PHARMACY = "33333333-3333-4333-8333-333333333333";
 
-const PROFILES = {
-  [USER_A]: { role: "driver" },
-  [USER_B]: { role: "driver" },
-  [STAFF]: { role: "warehouse_staff" },
+// Organization role of each account (delivery operators use the portal).
+const ROLES = {
+  [USER_A]: "delivery_operator",
+  [USER_B]: "delivery_operator",
+  [STAFF]: "warehouse_staff",
 };
 const LINKS = { [USER_A]: { id: DRIVER_A, full_name: "Nimal Perera" }, [USER_B]: { id: DRIVER_B, full_name: "Kamal Silva" } };
 
@@ -48,9 +50,9 @@ const TRIPS = [trip(TRIP_A, DRIVER_A, "in_transit", "SH-A"), trip(TRIP_A2, DRIVE
 let currentUser = USER_A;
 let rpcCalls = [];
 const log = installFakeSupabase(supabase, (q) => {
-  if (q.table === "profiles") {
-    return { data: { id: currentUser, email: "x@test.local", full_name: "X", status: "active", pharmacy_id: null, ...PROFILES[currentUser] }, error: null };
-  }
+  if (q.table === "rpc:user_access") return { data: accessFor(ROLES[currentUser], { userId: currentUser }), error: null };
+  // Pharmacies a warehouse supplies (read when warehouse staff sign in).
+  if (["pharmacies", "purchase_orders", "return_requests", "shipments"].includes(q.table) && !q.single) return { data: [], error: null };
   if (q.table === "cold_chain_drivers") return { data: LINKS[filterValue(q, "eq", "profile_id")] ?? null, error: null };
   if (q.table === "cold_chain_shipments") {
     // Like the database: only rows matching the filters.
@@ -69,7 +71,9 @@ const log = installFakeSupabase(supabase, (q) => {
   throw new Error(`unexpected query: ${q.op} ${q.table}`);
 });
 supabase.auth.getClaims = async () => ({ data: { claims: { sub: currentUser } }, error: null });
+const fakeRpc = supabase.rpc;
 supabase.rpc = async (name, params) => {
+  if (name === "user_access") return fakeRpc(name, params);
   rpcCalls.push({ name, params });
   return { data: { trip_status: "delivered", delivered_at: new Date().toISOString(), final_temperature_c: "5.20", final_humidity_pct: "60.0", final_latitude: "6.9", final_longitude: "79.8" }, error: null };
 };
@@ -103,7 +107,7 @@ describe("driver portal access", () => {
     const staff = await as(STAFF, "/driver/deliveries");
     assert.deepEqual([staff.status, staff.body.error], [403, "Only drivers can use the Driver Portal"]);
     LINKS.unlinked = null;
-    PROFILES.unlinked = { role: "driver" };
+    ROLES.unlinked = "delivery_operator";
     const unlinked = await as("unlinked", "/driver/deliveries");
     assert.equal(unlinked.status, 403);
     assert.match(unlinked.body.error, /not linked to a driver/);

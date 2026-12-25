@@ -1,3 +1,4 @@
+import { ActivityIcon, CircleCheckIcon, MapPinIcon, ShieldCheckIcon } from "lucide-react";
 import { coldChainApi } from "@/lib/cold-chain/api";
 import { getViewer, safe } from "@/lib/warehouse/page-data";
 import { FleetSection, StatRow, TRUCK_FORM_NOTE, TruckCard } from "@/components/cold-chain/fleet-cards";
@@ -5,10 +6,6 @@ import { TruckForm } from "@/components/cold-chain/fleet-forms";
 import { FormSheet } from "@/components/cold-chain/form-sheet";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { ActivityIcon } from "@/components/icons/activity";
-import { CircleCheckIcon } from "@/components/icons/circle-check";
-import { MapPinIcon } from "@/components/icons/map-pin";
-import { ShieldCheckIcon } from "@/components/icons/shield-check";
 import { LoadError } from "@/components/pharmacy/ui";
 
 export const metadata = { title: "Trucks | PharmaTwin" };
@@ -39,7 +36,7 @@ function TruckStats({ trucks }) {
 
 export default async function TrucksPage() {
   const { profile } = await getViewer();
-  const canManage = profile?.status === "active" && ["admin", "warehouse_staff"].includes(profile.role);
+  const canManage = profile?.status === "active" && profile.role === "warehouse_manager";
   const title = "Trucks";
   const description = "Trucks for cold-chain trips: refrigeration range, installed sensor and availability.";
   if (!canManage) {

@@ -26,7 +26,7 @@ const REASONS = ["expired", "near_expiry", "damaged", "recalled", "overstock", "
 async function loadReturn(req, returnId) {
   const row = unwrap(await supabase.from("return_requests").select(RETURN_SELECT).eq("id", returnId).maybeSingle());
   if (!row) throw new HttpError(404, "Return request not found");
-  assertCanSee(req, row.pharmacy_id, "Return request");
+  assertCanSee(req, row.pharmacy_id, "Return request", row.warehouse_id);
   return row;
 }
 
@@ -35,7 +35,7 @@ const namesOf = (rows) => userNames(rows.flatMap((r) => [r.requested_by, r.revie
 router.get("/", requireAnyStaff, async (req, res) => {
   const { statuses, limit } = parseList(req, STATUSES);
   let query = supabase.from("return_requests").select(RETURN_SELECT).order("requested_at", { ascending: false }).limit(limit);
-  query = scopeToVisible(query, req);
+  query = scopeToVisible(query, req, { warehouseColumn: "warehouse_id" });
   if (statuses.length) query = query.in("status", statuses);
   const rows = unwrap(await query);
   const names = await namesOf(rows);

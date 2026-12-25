@@ -1,4 +1,7 @@
-// /api/pharmacy/admin - administration (admins only).
+// /api/pharmacy/admin - shared catalogue administration (Main Admin only).
+// /users and /pharmacies edit the legacy profiles.role and pharmacy records;
+// organizations and members are now managed by registration, organization
+// managers and the Main Admin console.
 //
 // GET   /users                 all users with role, pharmacy and status
 // PATCH /users/:id             role, pharmacy, status
@@ -12,13 +15,13 @@
 const express = require("express");
 const { supabase, getMedicines, getMedicine } = require("../store");
 const { HttpError, unwrap } = require("../errors");
-const { requireAdmin, PHARMACY_SELECT } = require("../auth");
+const { requireMainAdmin, PHARMACY_SELECT } = require("../auth");
 const { parse, z, id, int, num, text, requiredText, nullable, bool } = require("../validation");
 const { toPharmacy, toProduct } = require("../mappers");
 const { audit } = require("./common");
 
 const router = express.Router();
-router.use(requireAdmin);
+router.use(requireMainAdmin);
 
 const ROLES = ["admin", "user", "pharmacy_staff", "warehouse_staff"];
 

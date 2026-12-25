@@ -3,6 +3,16 @@ import { NextResponse } from "next/server";
 
 const PUBLIC_ROUTES = ["/", "/login", "/signup", "/driver/login"];
 const GUEST_ONLY_ROUTES = ["/login", "/signup", "/driver/login"];
+const STATUS_PAGE = "/account/status";
+
+// Pages for accounts that may use the application. Others (organization
+// pending approval, rejected or suspended, account inactive, not yet in an
+// organization) are sent to the status page; row level security and the
+// backend refuse their data anyway.
+const isWorkspace = (pathname) =>
+  pathname === "/dashboard" || pathname.startsWith("/dashboard/") || (isDriverPortal(pathname) && pathname !== "/driver/login");
+
+const USABLE_STATES = ["active", "platform"];
 
 // The Driver Portal (Component 2) has its own sign-in page and home.
 const isDriverPortal = (pathname) => pathname === "/driver" || pathname.startsWith("/driver/");
@@ -51,6 +61,15 @@ export async function updateSession(request) {
 
   if (isAuthenticated && GUEST_ONLY_ROUTES.includes(pathname)) {
     return redirectTo(request, response, isDriverPortal(pathname) ? "/driver/dashboard" : "/dashboard");
+  }
+
+  if (isAuthenticated && (isWorkspace(pathname) || pathname === STATUS_PAGE)) {
+    const { data: access } = await supabase.rpc("my_access");
+    const usable = USABLE_STATES.includes(access?.state);
+    if (!usable && pathname !== STATUS_PAGE) return redirectTo(request, response, STATUS_PAGE);
+    if (usable && pathname === STATUS_PAGE) {
+      return redirectTo(request, response, access.membership?.role === "delivery_operator" ? "/driver/dashboard" : "/dashboard");
+    }
   }
 
   return response;

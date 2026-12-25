@@ -1,13 +1,10 @@
+import { BadgeAlertIcon, ChartBarIncreasingIcon, PillBottleIcon, TrendingUpIcon } from "lucide-react";
 import Link from "next/link";
 import { pharmacyApi } from "@/lib/pharmacy/api";
 import { safe } from "@/lib/pharmacy/page-data";
 import { ALERT_TYPES, RISK, SEVERITY, formatMoney, formatNum, packsAndUnits, productLabel } from "@/lib/pharmacy/format";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
-import { ChartBarIncreasingIcon } from "@/components/icons/chart-bar-increasing";
-import { PharmacyIcon } from "@/components/icons/pharmacy";
-import { TrendingUpIcon } from "@/components/icons/trending-up";
 import { StatusBadge } from "@/components/pharmacy/badges";
 import { DailyRevenueChart } from "@/components/pharmacy/charts";
 import { PharmacyRealtime } from "@/components/pharmacy/pharmacy-realtime";
@@ -59,7 +56,7 @@ export default async function PharmacyDashboardPage() {
 
       <div className={statGrid}>
         <StatCard label="Today's sales" value={formatMoney(f.todaySales.revenue)} hint={`${f.todaySales.bills} bill(s)`} icon={TrendingUpIcon} />
-        <StatCard label="Products in stock" value={formatNum(f.productsInStock)} hint={`of ${f.productsStocked} stocked`} icon={PharmacyIcon} />
+        <StatCard label="Products in stock" value={formatNum(f.productsInStock)} hint={`of ${f.productsStocked} stocked`} icon={PillBottleIcon} />
         <StatCard label="Reorder now" value={formatNum(f.reorderRecommendations)} hint="at or below reorder point" icon={ChartBarIncreasingIcon} />
         <StatCard label="Open alerts" value={formatNum(f.openAlerts.total)} hint={`${f.openAlerts.critical} critical`} icon={BadgeAlertIcon} />
       </div>
@@ -117,14 +114,14 @@ export default async function PharmacyDashboardPage() {
                   <div>
                     <div className="mb-1 flex items-center justify-between">
                       <span className="flex items-center gap-1.5 text-xs font-medium">
-                        <span className="inline-block size-2 rounded-full bg-emerald-500" />
+                        <span className="inline-block size-2 rounded-full bg-success" />
                         Healthy Stock
                       </span>
                       <span className="text-xs tabular-nums text-muted-foreground">{healthyStock} / {totalStocked}</span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-700"
+                        className="h-full rounded-full bg-success"
                         style={{ width: `${healthPct}%` }}
                       />
                     </div>
@@ -133,14 +130,14 @@ export default async function PharmacyDashboardPage() {
                   <div>
                     <div className="mb-1 flex items-center justify-between">
                       <span className="flex items-center gap-1.5 text-xs font-medium">
-                        <span className="inline-block size-2 rounded-full bg-amber-500" />
+                        <span className="inline-block size-2 rounded-full bg-warning" />
                         Low Stock
                       </span>
                       <span className="text-xs tabular-nums text-muted-foreground">{lowStock} / {totalStocked}</span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-700"
+                        className="h-full rounded-full bg-warning"
                         style={{ width: `${lowPct}%` }}
                       />
                     </div>
@@ -149,20 +146,20 @@ export default async function PharmacyDashboardPage() {
                   <div>
                     <div className="mb-1 flex items-center justify-between">
                       <span className="flex items-center gap-1.5 text-xs font-medium">
-                        <span className="inline-block size-2 rounded-full bg-violet-500" />
+                        <span className="inline-block size-2 rounded-full bg-chart-4" />
                         Fast Moving
                       </span>
                       <span className="text-xs tabular-nums text-muted-foreground">{fastMoving} item{fastMoving !== 1 ? "s" : ""} sold today</span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-violet-500 to-purple-400 transition-all duration-700"
+                        className="h-full rounded-full bg-chart-4"
                         style={{ width: `${Math.min(fastPct, 100)}%` }}
                       />
                     </div>
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground">All products are within normal stock levels — no reorders needed right now.</p>
+                <p className="text-xs text-muted-foreground">All products are within normal stock levels: no reorders needed right now.</p>
               </div>
             ) : (
               <Table>

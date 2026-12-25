@@ -1,0 +1,55 @@
+/* Map colours, used only by the Event Overview. One red ramp for the number of
+   reports (checked for even steps and contrast in both themes); on dark the
+   strongest level is the brightest so it still stands out most. */
+.heat {
+  --heat-many: #7f1420;
+  --heat-often: #c23030;
+  --heat-several: #e2695a;
+  --heat-single: #e99788;
+  --heat-none: #dde2e7;
+  --heat-ink-many: #ffffff;
+  --heat-ink-often: #ffffff;
+  --heat-ink-several: #260b08;
+  --heat-ink-single: #260b08;
+  --heat-ink-none: #5b6670;
+  --map-sea: #f3f6f8;
+  --map-line: #ffffff;
+}
+
+:global(.dark) .heat {
+  --heat-many: #ff9a8c;
+  --heat-often: #dc5a50;
+  --heat-several: #a83f3a;
+  --heat-single: #7a3633;
+  --heat-none: #30373e;
+  --heat-ink-many: #260b08;
+  --heat-ink-often: #1b0605;
+  --heat-ink-several: #ffffff;
+  --heat-ink-single: #ffffff;
+  --heat-ink-none: #a3adb6;
+  --map-sea: #14191d;
+  --map-line: #14191d;
+}
+
+.district {
+  stroke: var(--map-line);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  cursor: pointer;
+  outline: none;
+  transition: fill 200ms ease-out;
+}
+
+.label {
+  font-size: 9.5px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .district {
+    transition: none;
+  }
+}

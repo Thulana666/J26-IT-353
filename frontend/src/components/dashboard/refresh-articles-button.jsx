@@ -1,9 +1,8 @@
 "use client";
 
+import { RefreshCwIcon } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { analyseArticles, refreshArticles } from "@/app/dashboard/medicine-impact/articles/actions";
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { RefreshCWIcon } from "@/components/icons/refresh-cw";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +56,7 @@ export function RefreshArticlesButton({ canRefresh }) {
         <form action={formAction} onSubmit={() => setTask("collect")}>
           <input type="hidden" name="task" value="collect" />
           <Button type="submit" variant="outline" disabled={!canRefresh || isPending}>
-            <AnimatedIcon icon={RefreshCWIcon} className={cn(isCollecting && "animate-spin")} />
+            <RefreshCwIcon size={16} aria-hidden="true" className={cn(isCollecting && "animate-spin")} />
             {isCollecting ? "Collecting articles…" : "Refresh"}
           </Button>
         </form>

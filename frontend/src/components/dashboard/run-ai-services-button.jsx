@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshCwIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -8,8 +9,6 @@ import {
   refreshNewsPages,
   runAiServices,
 } from "@/app/dashboard/medicine-impact/news/actions";
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { RefreshCWIcon } from "@/components/icons/refresh-cw";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -105,7 +104,7 @@ export function RunAiServicesButton({ canRun }) {
   return (
     <div className="flex flex-col items-start gap-1.5 sm:items-end">
       <Button type="button" onClick={start} disabled={!canRun || running}>
-        <AnimatedIcon icon={RefreshCWIcon} className={cn(running && "animate-spin")} />
+        <RefreshCwIcon size={16} aria-hidden="true" className={cn(running && "animate-spin")} />
         {running ? "Running…" : "Run AI services"}
       </Button>
 

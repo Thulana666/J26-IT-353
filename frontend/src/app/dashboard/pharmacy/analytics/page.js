@@ -199,7 +199,7 @@ function ModelCard({ model, training }) {
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           Demand model: linear regression
-          {model.trainedOn.sample && <ToneBadge tone="violet">Trained on sample data</ToneBadge>}
+          {model.trainedOn.sample && <ToneBadge tone="data">Trained on sample data</ToneBadge>}
         </CardTitle>
         <CardDescription>
           {model.trainedOn.sample
