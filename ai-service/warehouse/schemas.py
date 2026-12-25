@@ -26,6 +26,27 @@ class ThresholdsIn(CamelModel):
         return self
 
 
+class CartonIn(CamelModel):
+    length_cm: float = Field(gt=0, le=10_000)
+    width_cm: float = Field(gt=0, le=10_000)
+    height_cm: float = Field(gt=0, le=10_000)
+    weight_kg: float = Field(ge=0.001, le=100_000)
+    upright_only: bool = False
+
+
+class ShelfIn(CamelModel):
+    length_cm: float = Field(gt=0, le=10_000)
+    width_cm: float = Field(gt=0, le=10_000)
+    height_cm: float = Field(gt=0, le=10_000)
+    max_load_kg: float = Field(gt=0)
+    clearance_cm: float = Field(0.0, ge=0)
+
+
+class StoredCartonsIn(CamelModel):
+    quantity: int = Field(ge=0)
+    carton: CartonIn | None = None  # null: not measured
+
+
 class BatchIn(CamelModel):
     batch_id: str | None = None
     medicine_id: str | None = None
@@ -34,6 +55,8 @@ class BatchIn(CamelModel):
     storage_condition: StorageCondition
     is_controlled: bool = False
     status: Literal["active", "quarantined", "recalled", "disposed"] = "active"
+    # One stored unit; null when the medicine has no carton measurements.
+    carton: CartonIn | None = None
 
 
 class LocationIn(CamelModel):
@@ -54,6 +77,10 @@ class LocationIn(CamelModel):
     same_medicine_units: int = Field(0, ge=0)
     other_medicine_units: int = Field(0, ge=0)
     same_medicine_in_rack: bool = False
+    # Usable shelf space; null when the location has no measurements.
+    shelf: ShelfIn | None = None
+    # The cartons already stored there.
+    stored: list[StoredCartonsIn] = []
 
 
 class WeightsIn(CamelModel):
@@ -78,6 +105,29 @@ class RecommendRequest(CamelModel):
     locations: list[LocationIn] = Field(max_length=10_000)
     weights: WeightsIn | None = None
     limit: int = Field(5, ge=1, le=20)
+    # True: reject locations that cannot be physically checked.
+    require_measurements: bool = False
+
+
+class OrientationOut(CamelModel):
+    # Extent along the shelf length, width and height.
+    length_cm: float
+    width_cm: float
+    height_cm: float
+    upright: bool
+
+
+class PhysicalFitOut(CamelModel):
+    status: Literal["validated", "not_validated"]
+    # What is not measured: location, carton, stock.
+    missing: list[str]
+    orientation: OrientationOut | None
+    # More cartons before this quantity is added; null when not measured.
+    space_remaining: int | None
+    load_remaining: int | None
+    max_load_kg: float | None
+    load_after_kg: float | None
+    load_utilization_after_pct: float | None
 
 
 class CandidateOut(CamelModel):
@@ -94,6 +144,9 @@ class CandidateOut(CamelModel):
     available_units: int
     available_after_units: int
     utilization_after_pct: float
+    # Units the location can still take, by the tightest of units, space and load.
+    room_units: int
+    physical: PhysicalFitOut
 
 
 class RejectedOut(CamelModel):
@@ -101,6 +154,14 @@ class RejectedOut(CamelModel):
     code: str
     zone_code: str | None
     reasons: list[str]
+
+
+class SplitSuggestionOut(CamelModel):
+    location_id: str
+    code: str
+    zone_code: str | None
+    units: int
+    max_units: int
 
 
 class BatchAssessmentOut(CamelModel):
@@ -129,5 +190,6 @@ class RecommendResponse(CamelModel):
     recommended: CandidateOut | None
     alternatives: list[CandidateOut]
     rejected: list[RejectedOut]
+    split_suggestions: list[SplitSuggestionOut]
     summary: SummaryOut
     message: str | None
