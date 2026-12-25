@@ -39,7 +39,7 @@ function fromDbError(error) {
     case "42P01":
       return new HttpError(
         500,
-        "Warehouse tables are missing. Apply the warehouse migrations in supabase/migrations (20261008000000 and 20261018000000).",
+        "Warehouse tables are missing. Apply the warehouse migrations in supabase/migrations (20261008000000, 20261018000000 and 20261225000000).",
         { db: error.message }
       );
     // A column added by a later migration does not exist yet.
@@ -47,7 +47,7 @@ function fromDbError(error) {
     case "PGRST204":
       return new HttpError(
         500,
-        "The database is missing a column. Apply the latest warehouse migrations in supabase/migrations (e.g. 20261018000001_staff_warehouse_assignment.sql).",
+        "The database is missing a column. Apply the latest warehouse migrations in supabase/migrations (up to 20261225000000_warehouse_physical_dimensions.sql).",
         { db: error.message }
       );
     // A database function with these parameters does not exist yet.
@@ -55,7 +55,7 @@ function fromDbError(error) {
     case "42883":
       return new HttpError(
         500,
-        "The database is missing a warehouse function. Apply supabase/migrations/20261018000000_warehouse_order_fulfilment.sql.",
+        "The database is missing a warehouse function. Apply the latest warehouse migrations in supabase/migrations (up to 20261225000000_warehouse_physical_dimensions.sql).",
         { db: error.message }
       );
     default:
