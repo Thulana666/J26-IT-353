@@ -72,6 +72,55 @@ export const SCAN_RESULT_LABELS = {
   location_mismatch: "Wrong location",
 };
 
+// Where a location's measurements come from. Only "verified" means that
+// somebody measured the shelf.
+export const MEASUREMENT_SOURCE_LABELS = {
+  demo: "Demo measurements",
+  preset: "From a preset, not measured",
+  custom: "Entered by hand, not verified",
+  verified: "Verified on site",
+};
+export const DEMO_MEASUREMENTS_NOTE = "Demo measurements – replace with verified warehouse measurements.";
+
+export const PHYSICAL_STATUS_LABELS = {
+  validated: "Physically checked",
+  not_validated: "Not fully checked",
+  exceeded: "Stock does not fit",
+  not_configured: "No measurements",
+};
+
+// What stops a location from being physically checked.
+export const MISSING_MEASUREMENT_LABELS = {
+  location: "the shelf is not measured",
+  carton: "this medicine's carton is not measured",
+  stock: "some stock on the shelf has no carton size",
+};
+
+export const PACKAGING_CATEGORY_LABELS = {
+  standard: "Standard",
+  bulk: "Bulk",
+  cold_chain: "Cold chain",
+  fragile: "Fragile",
+  other: "Other",
+};
+
+export const STORAGE_CATEGORY_LABELS = {
+  general: "General",
+  heavy_duty: "Heavy duty",
+  cold_storage: "Cold storage",
+  secure: "Secure",
+  other: "Other",
+};
+
+export const toOptions = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }));
+
+export function dimensionsLabel({ lengthCm, widthCm, heightCm }) {
+  return `${lengthCm} × ${widthCm} × ${heightCm} cm`;
+}
+
+export const cartonSummary = (carton) => `${dimensionsLabel(carton)}, ${carton.weightKg} kg`;
+export const shelfSummary = (shelf) => `${dimensionsLabel(shelf)}, ${shelf.maxLoadKg} kg`;
+
 const FIELD_LABELS = {
   batchId: "Batch",
   medicineId: "Medicine",
@@ -88,6 +137,24 @@ const FIELD_LABELS = {
   nearExpiryDays: "Near-expiry threshold",
   criticalExpiryDays: "Critical threshold",
   status: "Status",
+  name: "Name",
+  code: "Code",
+  capacityUnits: "Capacity",
+  lengthCm: "Length",
+  widthCm: "Width",
+  heightCm: "Height",
+  weightKg: "Gross weight",
+  cartonProfileId: "Carton profile",
+  cartonLengthCm: "Carton length",
+  cartonWidthCm: "Carton width",
+  cartonHeightCm: "Carton height",
+  cartonWeightKg: "Carton weight",
+  shelfPresetId: "Preset",
+  usableLengthCm: "Usable length",
+  usableWidthCm: "Usable width",
+  usableHeightCm: "Usable height",
+  maxLoadKg: "Maximum load",
+  clearanceCm: "Clearance",
 };
 
 export function fieldLabel(field) {

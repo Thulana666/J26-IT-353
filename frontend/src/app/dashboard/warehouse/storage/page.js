@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatNumber } from "@/lib/format";
 import { getNavItem } from "@/lib/navigation";
 import { warehouseApi } from "@/lib/warehouse/api";
-import { EXPIRY_LABELS } from "@/lib/warehouse/format";
+import { DEMO_MEASUREMENTS_NOTE, EXPIRY_LABELS, PHYSICAL_STATUS_LABELS, dimensionsLabel } from "@/lib/warehouse/format";
 import { safe } from "@/lib/warehouse/page-data";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { LoadError } from "@/components/warehouse/load-error";
@@ -41,6 +41,9 @@ export default async function StoragePage() {
 }
 
 function WarehouseCard({ warehouse }) {
+  const locations = warehouse.zones.flatMap((zone) => zone.racks.flatMap((rack) => rack.locations));
+  const demoCount = locations.filter((l) => l.shelf?.source === "demo").length;
+  const unmeasuredCount = locations.filter((l) => !l.shelf).length;
   return (
     <Card>
       <CardHeader>
@@ -59,6 +62,17 @@ function WarehouseCard({ warehouse }) {
           capacity={warehouse.totals.capacityUnits}
           label={`${warehouse.code} capacity used`}
         />
+        {demoCount > 0 && (
+          <p className={styles.note} data-tone="demo">
+            {DEMO_MEASUREMENTS_NOTE} ({demoCount} of {locations.length} locations)
+          </p>
+        )}
+        {unmeasuredCount > 0 && (
+          <p className={styles.note}>
+            {unmeasuredCount} of {locations.length} locations have no measurements, so the app cannot check that cartons fit
+            there.
+          </p>
+        )}
         <div className={styles.legend}>
           <span>
             <span className={`${styles.swatch} ${styles.toneGreen}`} />
@@ -72,7 +86,9 @@ function WarehouseCard({ warehouse }) {
             <span className={`${styles.swatch} ${styles.toneRed}`} />
             Full / needs attention (red border)
           </span>
-          <span>Dashed: inactive. Shelves are drawn top level first; select a location to see its stock.</span>
+          <span>
+            Dashed: inactive. Shelves are drawn top level first; select a location to see its stock, measurements and load.
+          </span>
         </div>
         {warehouse.zones.map((zone) => (
           <section key={zone.id} className={styles.stack} aria-label={zone.name}>
@@ -133,22 +149,27 @@ function Rack({ rack, zoneType }) {
 
 function LocationCell({ location, zoneType }) {
   const percent = location.capacityUnits ? Math.round((location.occupiedUnits / location.capacityUnits) * 100) : 0;
-  // Blocked or expired stock still in a storage zone needs attention.
+  // Blocked or expired stock still in a storage zone, or stock that does not
+  // fit the shelf, needs attention.
   const needsAttention =
-    zoneType === "storage" &&
-    location.stock.some((item) => item.batchStatus !== "active" || item.expiry.status === "expired");
+    location.physical.status === "exceeded" ||
+    (zoneType === "storage" &&
+      location.stock.some((item) => item.batchStatus !== "active" || item.expiry.status === "expired"));
   const contents = location.stock.map(
     (item) =>
       `${item.medicineName} ${item.strength ?? ""} · ${item.batchNumber} · ${item.quantity} units · ${EXPIRY_LABELS[item.expiry.status]}`
   );
   const title = [
     `${location.code}: ${location.occupiedUnits}/${location.capacityUnits} units, ${location.accessibility} accessibility`,
+    location.shelf
+      ? `${dimensionsLabel(location.shelf)}, ${location.physical.loadPct}% of the load limit, ${PHYSICAL_STATUS_LABELS[location.physical.status].toLowerCase()}`
+      : PHYSICAL_STATUS_LABELS.not_configured,
     ...contents,
   ].join("\n");
 
   return (
     <Link
-      href={`/dashboard/warehouse/inventory?q=${encodeURIComponent(location.code)}`}
+      href={`/dashboard/warehouse/storage/${location.id}`}
       className={styles.cell}
       data-level={utilizationLevel(percent)}
       data-inactive={!location.isActive}

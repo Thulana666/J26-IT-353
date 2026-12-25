@@ -2,6 +2,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { selectClass, textareaClass } from "@/components/pharmacy/forms";
 import { cn } from "@/lib/utils";
+import styles from "./warehouse.module.css";
 
 // Labelled form field. `full` spans both columns of a .formGrid.
 export function Field({ id, label, hint, full = false, className, children }) {
@@ -35,6 +36,15 @@ export function SelectField({ id, name = id, label, hint, full, fieldClassName, 
         ))}
       </select>
     </Field>
+  );
+}
+
+export function Checkbox({ name, label, ...props }) {
+  return (
+    <label className={styles.checkboxRow}>
+      <input type="checkbox" name={name} {...props} />
+      {label}
+    </label>
   );
 }
 

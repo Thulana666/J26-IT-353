@@ -9,8 +9,36 @@ const choice = (formData, key) => {
   return value === "true" ? true : value === "false" ? false : undefined;
 };
 
-// Admin actions: warehouse structure, medicines and staff access. The
-// backend rejects every one of them for non-admins.
+// Shipping carton of a medicine. Left out completely when nothing was filled in.
+function cartonValues(formData) {
+  const profileId = text(formData, "cartonProfileId");
+  const values = {
+    cartonLengthCm: text(formData, "cartonLengthCm"),
+    cartonWidthCm: text(formData, "cartonWidthCm"),
+    cartonHeightCm: text(formData, "cartonHeightCm"),
+    cartonWeightKg: text(formData, "cartonWeightKg"),
+  };
+  if (!profileId && Object.values(values).every((value) => value === undefined)) return {};
+  return { ...values, cartonProfileId: profileId ?? null, uprightOnly: checked(formData, "uprightOnly") };
+}
+
+// Usable space of a location; the select says "custom" for typed-in values.
+function shelfValues(formData) {
+  const choice = text(formData, "shelfPresetId");
+  if (!choice) return {};
+  return {
+    shelfPresetId: choice === "custom" ? null : choice,
+    usableLengthCm: text(formData, "usableLengthCm"),
+    usableWidthCm: text(formData, "usableWidthCm"),
+    usableHeightCm: text(formData, "usableHeightCm"),
+    maxLoadKg: text(formData, "maxLoadKg"),
+    clearanceCm: text(formData, "clearanceCm"),
+    verified: checked(formData, "verified"),
+  };
+}
+
+// Admin actions: warehouse structure, medicines, dimensions and staff access.
+// The backend rejects every one of them for non-admins.
 
 async function run(path, method, body, message) {
   try {
@@ -35,6 +63,7 @@ export async function updateWarehouseAction(_previous, formData) {
     name: text(formData, "name"),
     address: text(formData, "address") ?? null,
     isActive: checked(formData, "isActive"),
+    physicalValidation: text(formData, "physicalValidation"),
   }, "Warehouse saved.");
 }
 
@@ -66,7 +95,15 @@ export async function createLocationAction(_previous, formData) {
     level: text(formData, "level"),
     capacityUnits: text(formData, "capacityUnits"),
     accessibility: text(formData, "accessibility"),
+    ...shelfValues(formData),
   }, (r) => `Location ${r.location.code} created.`);
+}
+
+export async function updateLocationMeasurementsAction(_previous, formData) {
+  return run(`/warehouse/storage/locations/${text(formData, "locationId")}/measurements`, "PUT", {
+    ...shelfValues(formData),
+    confirmed: checked(formData, "confirmed"),
+  }, (r) => `Measurements of ${r.location.code} saved.`);
 }
 
 export async function updateLocationAction(_previous, formData) {
@@ -87,7 +124,51 @@ export async function createMedicineAction(_previous, formData) {
     unit: text(formData, "unit"),
     storageCondition: text(formData, "storageCondition"),
     isControlled: checked(formData, "isControlled"),
+    ...cartonValues(formData),
   }, (r) => `Medicine ${r.medicine.name} registered.`);
+}
+
+export async function updateMedicineCartonAction(_previous, formData) {
+  return run(`/medicines/${text(formData, "medicineId")}/carton`, "PUT", {
+    ...cartonValues(formData),
+    confirmed: checked(formData, "confirmed"),
+  }, (r) => `Carton of ${r.medicine.name} saved.`);
+}
+
+// Carton profiles and shelf presets: created without an id, edited with one.
+const LIBRARIES = {
+  carton: { path: "/medicines/carton-profiles", key: "profile", word: "Profile" },
+  shelf: { path: "/warehouse/storage/presets", key: "preset", word: "Preset" },
+};
+
+export async function saveLibraryItemAction(_previous, formData) {
+  const kind = text(formData, "kind");
+  const id = text(formData, "id");
+  const { path, key, word } = LIBRARIES[kind];
+  return run(id ? `${path}/${id}` : path, id ? "PATCH" : "POST", {
+    name: text(formData, "name"),
+    lengthCm: text(formData, "lengthCm"),
+    widthCm: text(formData, "widthCm"),
+    heightCm: text(formData, "heightCm"),
+    description: text(formData, "description") ?? null,
+    ...(kind === "carton"
+      ? {
+          weightKg: text(formData, "weightKg"),
+          orientationRestriction: checked(formData, "uprightOnly") ? "upright_only" : "none",
+          packagingCategory: text(formData, "packagingCategory"),
+        }
+      : {
+          maxLoadKg: text(formData, "maxLoadKg"),
+          clearanceCm: text(formData, "clearanceCm"),
+          storageCategory: text(formData, "storageCategory"),
+        }),
+  }, (r) => `${word} ${r[key].name} ${id ? "saved" : "created"}.`);
+}
+
+export async function setLibraryItemActiveAction(_previous, formData) {
+  const { path, key, word } = LIBRARIES[text(formData, "kind")];
+  return run(`${path}/${text(formData, "id")}`, "PATCH", { isActive: choice(formData, "isActive") }, (r) =>
+    `${word} ${r[key].name} ${r[key].isActive ? "activated" : "deactivated"}.`);
 }
 
 export async function updateMedicineAction(_previous, formData) {

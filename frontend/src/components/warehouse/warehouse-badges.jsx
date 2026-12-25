@@ -1,8 +1,10 @@
 import { StatusBadge as SharedBadge } from "@/components/app/status-badge";
 import {
   EXPIRY_LABELS,
+  MEASUREMENT_SOURCE_LABELS,
   MOVEMENT_LABELS,
   ORDER_STAGE_LABELS,
+  PHYSICAL_STATUS_LABELS,
   PICK_STATUS_LABELS,
   SCAN_RESULT_LABELS,
   STORAGE_LABELS,
@@ -73,6 +75,19 @@ export function StorageBadge({ condition, isControlled = false, isSecure = false
 
 export function ZoneTypeBadge({ zoneType }) {
   return zoneType === "quarantine" ? <ToneBadge tone="amber">Quarantine</ToneBadge> : null;
+}
+
+const PHYSICAL_TONES = { validated: "success", not_validated: "warning", exceeded: "danger", not_configured: "neutral" };
+
+export function PhysicalStatusBadge({ status }) {
+  return <ToneBadge tone={PHYSICAL_TONES[status] ?? "neutral"}>{PHYSICAL_STATUS_LABELS[status] ?? status}</ToneBadge>;
+}
+
+const SOURCE_TONES = { demo: "warning", preset: "neutral", custom: "neutral", verified: "success" };
+
+export function MeasurementSourceBadge({ source }) {
+  if (!source) return null;
+  return <ToneBadge tone={SOURCE_TONES[source]}>{MEASUREMENT_SOURCE_LABELS[source] ?? source}</ToneBadge>;
 }
 
 const STAGE_TONES = { pending: "warning", processing: "info", ready: "primary", in_transit: "info", received: "success", cancelled: "neutral" };

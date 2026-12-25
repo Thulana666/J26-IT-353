@@ -266,6 +266,14 @@ export const dashboardNav = [
         description: "Warehouses, zones, racks, storage locations and medicines.",
       },
       {
+        title: "Carton Dimension Profiles",
+        href: "/dashboard/warehouse/carton-profiles",
+        icon: "settings",
+        // Editing is for the warehouse's managers, as above.
+        roles: WAREHOUSE_ROLES,
+        description: "Shipping carton sizes and the carton of each medicine, used to check what fits on a shelf.",
+      },
+      {
         title: "Staff",
         href: "/dashboard/warehouse/staff",
         icon: "users",
