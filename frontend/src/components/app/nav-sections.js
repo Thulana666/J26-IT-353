@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   MapPin,
   Newspaper,
+  Package,
   PackageCheck,
   PackagePlus,
   PackageSearch,
@@ -146,6 +147,7 @@ export const NAV_SECTIONS = [
     title: "Settings",
     items: [
       { label: "Warehouse setup", href: "/dashboard/warehouse/settings", icon: Building2 },
+      { label: "Carton profiles", href: "/dashboard/warehouse/carton-profiles", icon: Package },
       { label: "Staff", href: "/dashboard/warehouse/staff", icon: UserCog },
       { label: "Pharmacy settings", href: "/dashboard/pharmacy/settings", icon: Settings },
     ],

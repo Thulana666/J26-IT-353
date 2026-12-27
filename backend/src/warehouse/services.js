@@ -9,6 +9,7 @@ const { classifyExpiry, thresholdsOf, widestThresholds, EXPIRY_STATUSES } = requ
 const { checkDispatchCompliance, dispatchIneligibility } = require("./fefo");
 const { generateCode, buildPayload, formatCode } = require("./qr");
 const { toBatch, toMedicine, toMovement, toQrCode, toWarehouse } = require("./mappers");
+const { toCarton, toPhysical } = require("./dimensions");
 const { ORDER_STAGES, orderStage } = require("./fulfilment");
 
 const { supabase } = store;
@@ -340,12 +341,14 @@ async function buildHierarchy({ warehouseId } = {}, today) {
   if (warehouseId && warehouseRows.length === 0) throw new HttpError(404, "Warehouse not found");
   const ids = warehouseRows.map((w) => w.id);
 
-  const [zones, racks, locations, stock] = await Promise.all([
+  const [zones, racks, locations, stock, ...physicalOverviews] = await Promise.all([
     ids.length ? supabase.from("warehouse_zones").select("*").in("warehouse_id", ids).then(unwrap) : [],
     store.fetchAll(() => supabase.from("warehouse_racks").select("*").order("id")),
     store.getLocations({ warehouseId }),
     store.getStock({ warehouseId }),
+    ...ids.map(store.getPhysicalOverview),
   ]);
+  const physicalByLocation = new Map(physicalOverviews.flatMap((overview) => [...overview]));
   const byWarehouse = new Map(warehouseRows.map((w) => [w.id, w]));
   const items = classifyStock(stock, byWarehouse, today);
   const stockByLocation = groupBy(items, (item) => item.storageLocationId);
@@ -370,6 +373,7 @@ async function buildHierarchy({ warehouseId } = {}, today) {
       const rackList = (racksByZone.get(zone.id) ?? []).map((rack) => {
         const rackLocations = (locationsByRack.get(rack.id) ?? []).map((location) => ({
           ...location,
+          physical: toPhysical(location.shelf, physicalByLocation.get(location.id)),
           stock: (stockByLocation.get(location.id) ?? []).map((item) => ({
             batchId: item.batchId,
             batchNumber: item.batchNumber,
@@ -431,9 +435,12 @@ async function recommendLocation(input, today) {
     batch = { id: null, batchNumber: input.batchNumber ?? null, expiryDate: input.expiryDate, status: "active" };
   }
 
-  const [locations, stock] = await Promise.all([
+  // Carton and shelf sizes come from the medicine and location records; staff
+  // never enter them here.
+  const [locations, stock, cartons] = await Promise.all([
     store.getLocations({ warehouseId: warehouse.id }),
     store.getStock({ warehouseId: warehouse.id }),
+    store.getCartons(),
   ]);
   const stockByLocation = groupBy(stock, (item) => item.storageLocationId);
   const racksWithMedicine = new Set(stock.filter((i) => i.medicineId === medicineRow.id).map((i) => i.rackId));
@@ -449,7 +456,9 @@ async function recommendLocation(input, today) {
       storageCondition: medicineRow.storage_condition,
       isControlled: medicineRow.is_controlled,
       status: batch.status,
+      carton: toCarton(medicineRow),
     },
+    requireMeasurements: warehouse.physical_validation === "strict",
     locations: locations
       .filter((location) => location.id !== input.excludeLocationId)
       .map((location) => {
@@ -472,6 +481,8 @@ async function recommendLocation(input, today) {
           sameMedicineUnits: sum(held.filter((i) => i.medicineId === medicineRow.id), (i) => i.quantity),
           otherMedicineUnits: sum(held.filter((i) => i.medicineId !== medicineRow.id), (i) => i.quantity),
           sameMedicineInRack: racksWithMedicine.has(location.rackId),
+          shelf: location.shelf,
+          stored: held.map((i) => ({ quantity: i.quantity, carton: cartons.get(i.medicineId) ?? null })),
         };
       }),
     limit: input.limit ?? 5,

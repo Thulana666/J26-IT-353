@@ -3,6 +3,7 @@
 const supabase = require("../config/supabase");
 const { HttpError, unwrap } = require("./errors");
 const { toLocation, toStockItem } = require("./mappers");
+const { toCarton } = require("./dimensions");
 const { scopedWarehouseId } = require("../platform/request-scope");
 
 // PostgREST returns at most 1000 rows per request.
@@ -25,11 +26,11 @@ const byLocationCode = (a, b) =>
   naturalCompare(a.zoneCode, b.zoneCode) ||
   naturalCompare(a.code ?? a.locationCode, b.code ?? b.locationCode);
 
-const WAREHOUSE_SELECT =
-  "id, code, name, address, near_expiry_days, critical_expiry_days, is_active, location:locations(id, name, location_type)";
+// "*" rather than a column list: the app keeps working, without
+// measurements, until 20261225000000_warehouse_physical_dimensions.sql is applied.
+const WAREHOUSE_SELECT = "*, location:locations(id, name, location_type)";
 
-const MEDICINE_SELECT =
-  "id, name, generic_name, dosage_form, strength, unit, storage_condition, is_controlled, is_active, category:medicine_categories(id, name)";
+const MEDICINE_SELECT = "*, category:medicine_categories(id, name)";
 
 const BATCH_SELECT =
   `id, batch_number, manufacturing_date, expiry_date, supplier, status, notes, created_at, medicine_id, medicine:medicines(${MEDICINE_SELECT})`;
@@ -108,6 +109,46 @@ async function getStock({ warehouseId, medicineId, batchId } = {}) {
   return rows.map(toStockItem).sort(byLocationCode);
 }
 
+// medicine id -> its carton, or null when it is not measured.
+async function getCartons() {
+  const rows = await fetchAll(() => supabase.from("medicines").select("*").order("id"));
+  return new Map(rows.map((row) => [row.id, toCarton(row)]));
+}
+
+// location id -> row of warehouse_physical_overview(). Empty until the
+// migration that adds the function is applied (every location then shows as
+// not measured).
+async function getPhysicalOverview(warehouseId) {
+  const rows = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .rpc("warehouse_physical_overview", { p_warehouse_id: warehouseId })
+      .order("storage_location_id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error?.code === "PGRST202") break;
+    const page = unwrap({ data, error }) ?? [];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return new Map(rows.map((row) => [row.storage_location_id, row]));
+}
+
+// Records a configuration change in the shared audit log. Stock movements and
+// measurement changes are recorded inside the database functions.
+async function audit(req, { action, entityType, entityId = null, details = {} }) {
+  const { error } = await supabase.from("audit_logs").insert({
+    actor_id: req.user.id,
+    actor_role: req.user.orgRole ?? req.user.platformRole,
+    organization_id: req.user.organization?.id ?? null,
+    module: "warehouse",
+    action,
+    entity_type: entityType,
+    entity_id: entityId,
+    details,
+  });
+  if (error) console.error(`[warehouse] audit log failed: ${error.message}`);
+}
+
 // user id -> display name (full name, else email).
 async function getPeopleNames(ids) {
   const unique = [...new Set(ids.filter(Boolean))];
@@ -163,6 +204,9 @@ module.exports = {
   getLocation,
   getStock,
   warehouseFilter,
+  getCartons,
+  getPhysicalOverview,
+  audit,
   getPeopleNames,
   rpc,
   callMovementFunction,

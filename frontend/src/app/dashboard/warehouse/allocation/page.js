@@ -2,14 +2,14 @@ import Link from "next/link";
 import { formatDate, formatNumber } from "@/lib/format";
 import { getNavItem } from "@/lib/navigation";
 import { warehouseApi } from "@/lib/warehouse/api";
-import { EXPIRY_LABELS, daysLabel, medicineLabel } from "@/lib/warehouse/format";
-import { getMedicines, getWarehouses, safe } from "@/lib/warehouse/page-data";
+import { EXPIRY_LABELS, MISSING_MEASUREMENT_LABELS, cartonSummary, daysLabel, dimensionsLabel, medicineLabel } from "@/lib/warehouse/format";
+import { cleanParams, getMedicines, getWarehouses, safe } from "@/lib/warehouse/page-data";
 import { receiveBatchAction, recordMovementAction } from "@/app/dashboard/warehouse/actions";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ActionForm } from "@/components/warehouse/action-form";
 import { SelectField, TextField } from "@/components/warehouse/fields";
 import { LoadError } from "@/components/warehouse/load-error";
-import { BatchStatusBadge, ExpiryBadge, StorageBadge } from "@/components/warehouse/warehouse-badges";
+import { BatchStatusBadge, ExpiryBadge, PhysicalStatusBadge, StorageBadge } from "@/components/warehouse/warehouse-badges";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import styles from "@/components/warehouse/warehouse.module.css";
@@ -27,7 +27,12 @@ const REJECTION_LABELS = {
   storage_condition: "wrong storage condition",
   security: "not a secure zone",
   zone_type: "wrong zone type",
-  capacity: "not enough free space",
+  capacity: "not enough free units",
+  carton_size: "carton too large for the shelf",
+  clearance: "not enough clearance",
+  space: "not enough shelf space",
+  weight: "load limit too low",
+  not_measured: "not measured",
   inactive: "inactive",
 };
 
@@ -98,7 +103,7 @@ export default async function AllocationPage({ searchParams }) {
               ? params.excludeLocationId
                 ? "Re-slotting: find a better location for stock of this batch."
                 : "Receive stock of a registered batch."
-              : "Enter the delivery details. The batch gets a QR label when it is received."}
+              : "Enter the delivery details. The batch gets a QR label when it is received. Carton size and weight come from the medicine's record."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -143,7 +148,8 @@ export default async function AllocationPage({ searchParams }) {
             <CardTitle>Manual placement (not optimised)</CardTitle>
             <CardDescription>
               The recommendation service is unavailable, so these are simply the compatible locations with room for{" "}
-              {quantity} units, nearest to dispatch first. No scoring was applied.
+              {quantity} units, nearest to dispatch first. No scoring was applied. Whether the cartons physically fit is
+              checked when you receive them here.
             </CardDescription>
           </CardHeader>
           <CardContent className={styles.stack}>
@@ -218,7 +224,10 @@ function Recommendations({ result, existing, params }) {
           {formatDate(result.batch.expiryDate)} ({daysLabel(assessment.daysToExpiry)},{" "}
           {EXPIRY_LABELS[assessment.expiryStatus]}) · {result.summary.feasible} of {result.summary.candidates} locations
           are suitable.
-          {assessment.requiresQuarantine && " This batch must go to a quarantine zone."}
+          {assessment.requiresQuarantine && " This batch must go to a quarantine zone."}{" "}
+          {result.medicine.carton
+            ? `Carton: ${cartonSummary(result.medicine.carton)}${result.medicine.carton.uprightOnly ? ", kept upright" : ""}.`
+            : "This medicine has no carton size yet, so the physical fit is not checked."}
         </CardDescription>
       </CardHeader>
       <CardContent className={styles.stack}>
@@ -232,6 +241,7 @@ function Recommendations({ result, existing, params }) {
         </p>
 
         {result.message && <p className={styles.formError}>{result.message}</p>}
+        {result.splitSuggestions?.length > 0 && <SplitSuggestions suggestions={result.splitSuggestions} params={params} />}
 
         {candidates.map((candidate) => (
           <div key={candidate.locationId} className={styles.recommendation} data-best={candidate.rank === 1}>
@@ -251,6 +261,7 @@ function Recommendations({ result, existing, params }) {
                 {candidate.score}
               </span>
             </div>
+            {candidate.physical && <PhysicalFit candidate={candidate} quantity={result.quantity} />}
             <div className={styles.factorGrid}>
               {Object.entries(candidate.factors).map(([factor, value]) => (
                 <div key={factor} className={styles.field}>
@@ -290,6 +301,81 @@ function Recommendations({ result, existing, params }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function PhysicalFit({ candidate, quantity }) {
+  const { physical } = candidate;
+  const { orientation, missing } = physical;
+  return (
+    <dl className={styles.factGrid}>
+      <div>
+        <dt>Physical fit</dt>
+        <dd>
+          <PhysicalStatusBadge status={physical.status} />
+        </dd>
+        {missing.length > 0 && (
+          <dd className={`${styles.small} ${styles.muted}`}>{missing.map((item) => MISSING_MEASUREMENT_LABELS[item]).join(", ")}</dd>
+        )}
+      </div>
+      <div>
+        <dt>Requested</dt>
+        <dd>{formatNumber(quantity)} units</dd>
+      </div>
+      <div>
+        <dt>Shelf space left</dt>
+        <dd>{physical.spaceRemaining === null ? "Not known" : `${formatNumber(physical.spaceRemaining)} units`}</dd>
+      </div>
+      <div>
+        <dt>Capacity limit left</dt>
+        <dd>{formatNumber(candidate.availableUnits)} units</dd>
+      </div>
+      <div>
+        <dt>Load after placing</dt>
+        <dd>
+          {physical.loadAfterKg === null
+            ? "Not known"
+            : `${physical.loadAfterKg} of ${physical.maxLoadKg} kg (${Math.round(physical.loadUtilizationAfterPct)}%)`}
+        </dd>
+      </div>
+      {orientation && (
+        <div>
+          <dt>Place the carton</dt>
+          <dd>{orientation.upright ? "Upright" : "On its side"}</dd>
+          <dd className={`${styles.small} ${styles.muted}`}>{dimensionsLabel(orientation)}: along the shelf × depth × height</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
+// A manual split: nothing is divided automatically. Each button asks again for
+// the smaller quantity, and staff receive that part. GET forms like the one
+// above, not links: client-side navigation from one set of results to another
+// sometimes did not show the new page (seen with Next.js 16.1.6).
+function SplitSuggestions({ suggestions, params }) {
+  return (
+    <div className={styles.splitList}>
+      <p className={styles.strong}>Locations with room for part of it</p>
+      {suggestions.map((item) => (
+        <div key={item.locationId} className={styles.spread}>
+          <span>
+            <span className={styles.mono}>{item.code}</span> · zone {item.zoneCode} · room for {formatNumber(item.maxUnits)}
+          </span>
+          <form method="get">
+            {Object.entries({ ...cleanParams(params), quantity: item.units }).map(([name, value]) => (
+              <input key={name} type="hidden" name={name} value={value} />
+            ))}
+            <Button type="submit" variant="outline" size="sm">
+              Plan {formatNumber(item.units)} units
+            </Button>
+          </form>
+        </div>
+      ))}
+      <p className={`${styles.small} ${styles.muted}`}>
+        Receive the first part, then open the batch and receive the rest from there, so all parts keep one batch number and QR label.
+      </p>
+    </div>
   );
 }
 

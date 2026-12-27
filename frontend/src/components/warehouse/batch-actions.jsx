@@ -73,7 +73,11 @@ export function BatchActions({ detail, destinations, isAdmin, via = "manual" }) 
         <CardHeader>
           <CardTitle>Transfer</CardTitle>
           <CardDescription>
-            Move stock between locations.{" "}
+            Move stock between locations, or{" "}
+            <Link href={`/dashboard/warehouse/allocation?batchId=${batch.id}`} className={styles.link}>
+              receive more of this batch
+            </Link>
+            .{" "}
             <Link
               href={`/dashboard/warehouse/allocation?batchId=${batch.id}&excludeLocationId=${stock[0].storageLocationId}&quantity=${stock[0].quantity}`}
               className={styles.link}
