@@ -48,7 +48,6 @@ export async function getAiServicesStatus() {
 
 // Called once a run has finished, so the pages show the new results.
 export async function refreshNewsPages() {
-  revalidatePath("/dashboard/medicine-impact/news");
-  revalidatePath("/dashboard/medicine-impact/articles");
-  revalidatePath("/dashboard/medicine-impact/events");
+  // Every Component 1 page reads the analysed news (overview, impacts, forecasts).
+  revalidatePath("/dashboard/medicine-impact", "layout");
 }

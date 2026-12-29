@@ -1,20 +1,18 @@
 import { createClient } from "@/lib/supabase/server";
-import { demand, events, forecasts, medicineImpacts } from "@/lib/mock-data";
-import { MAX_PERIOD, toEvents, toReports } from "@/lib/event-intel";
+import { byDistrict, groupForecasts } from "@/lib/forecasts";
+import { DEFAULT_PERIOD, MAX_PERIOD, buildTopics, toEvents, toReports } from "@/lib/event-intel";
+import { buildDemandView, neighbourMap } from "@/lib/forecast-view";
+import geo from "@/lib/geo/sri-lanka-districts.json";
 import { NEWS_PER_PAGE, NEWS_COLUMNS, applyNewsQuery, toNewsItem } from "@/lib/news";
 
 // Data access for the dashboard. Functions backed by Supabase use the
-// signed-in user's session, so row level security applies. The rest still
-// return mock data until their tables are populated.
+// signed-in user's session, so row level security applies. Pharmacy sales are
+// read through the backend, after checking who may see them.
 
 // Articles per page on the Articles / Sources page.
 export const ARTICLES_PER_PAGE = 25;
 // PostgREST returns at most 1000 rows per request.
 const INDEX_BATCH_SIZE = 1000;
-
-export async function getEvents() {
-  return [...events].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-}
 
 const titleKey = (title) => title.trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -331,28 +329,215 @@ export async function getEventOverview() {
   };
 }
 
+// Medicine categories that the events of the period may affect, from stored
+// impacts or the reference list (lib/event-medicine-map.js). No quantities.
 export async function getMedicineImpacts() {
-  const eventTitles = Object.fromEntries(events.map((e) => [e.id, e.title]));
-  return medicineImpacts
-    .map((impact) => ({ ...impact, eventTitle: eventTitles[impact.eventId] }))
-    .sort((a, b) => Math.abs(b.expectedChangePct) - Math.abs(a.expectedChangePct));
+  const eventData = await getEventOverview();
+  const topics = buildTopics(eventData, { days: DEFAULT_PERIOD, now: eventData.now });
+  const { medicines, events } = buildDemandView({ topics, impacts: eventData.impacts });
+  return { periodDays: DEFAULT_PERIOD, migrationMissing: eventData.migrationMissing, medicines, events, storedImpacts: eventData.impacts.length };
 }
 
-export async function getDemand() {
-  return demand.map((row) => ({
-    ...row,
-    changePct: Math.round(((row.last30Days - row.baseline) / row.baseline) * 100),
-  }));
-}
+// Recorded sales per medicine: the last 28 days of the latest forecast run's
+// history against the 28 days before. Read through the backend (sales are
+// pharmacy-private): admins see all pharmacies, pharmacy members their own
+// (checked in getObserved), warehouses none.
+export async function getRecordedDemand({ view, access, getObserved }) {
+  if (view !== "admin" && view !== "pharmacy") return { allowed: false };
+  const supabase = await createClient();
+  const { data: run, error } = await supabase
+    .from("forecast_runs").select("id, data_provenance, history_end").eq("status", "succeeded")
+    .order("started_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error(`Could not load forecast runs: ${error.message}`);
+  if (!run) return { allowed: true, run: null, rows: [] };
+  const pharmacyId = view === "pharmacy" ? access?.organization?.pharmacyId : undefined;
+  if (view === "pharmacy" && !pharmacyId) return { allowed: true, run, rows: [] };
+  const observed = await getObserved({ runId: run.id, pharmacyId, days: 56 });
+  if (!observed.ok) throw new Error(observed.error);
 
-export async function getForecasts() {
-  return forecasts.map((row) => {
-    const total = row.weeks.reduce((sum, value) => sum + value, 0);
-    const baselineTotal = row.weeklyBaseline * row.weeks.length;
+  const ids = (key) => [...new Set(observed.series.map((x) => x[key]))];
+  const [medicines, pharmacies] = await Promise.all([
+    supabase.from("medicines").select("id, name, strength, unit, dispensing_unit, category:medicine_categories (name)").in("id", ids("medicine_id")),
+    supabase.from("pharmacies").select("id, code, name").in("id", ids("pharmacy_id")),
+  ]);
+  if (medicines.error || pharmacies.error) throw new Error(`Could not load names: ${(medicines.error ?? pharmacies.error).message}`);
+  const medicine = new Map(medicines.data.map((m) => [m.id, m]));
+  const pharmacy = new Map(pharmacies.data.map((x) => [x.id, x]));
+  const sum = (list) => list.reduce((a, b) => a + b, 0);
+  const rows = observed.series.map((x) => {
+    const m = medicine.get(x.medicine_id);
+    const before = sum(x.qty.slice(0, 28));
+    const last = sum(x.qty.slice(28));
     return {
-      ...row,
-      total,
-      changePct: Math.round(((total - baselineTotal) / baselineTotal) * 100),
+      key: `${x.pharmacy_id}|${x.medicine_id}`,
+      medicine: [m?.name, m?.strength].filter(Boolean).join(" ") || "Unknown medicine",
+      category: m?.category?.name ?? null,
+      // Pharmacy sales are counted in dispensing units (strip, sachet), not packs.
+      unit: m?.dispensing_unit ?? m?.unit ?? "units",
+      pharmacy: pharmacy.get(x.pharmacy_id)?.name ?? pharmacy.get(x.pharmacy_id)?.code ?? "Unknown pharmacy",
+      before,
+      last,
+      change: before > 0 ? Math.round(((last - before) / before) * 100) : null,
+      stockoutDays: x.stockout.slice(28).filter(Boolean).length,
     };
-  });
+  }).sort((a, b) => a.pharmacy.localeCompare(b.pharmacy) || a.medicine.localeCompare(b.medicine));
+  return { allowed: true, run, start: observed.start, end: observed.end, rows };
+}
+
+// Latest successful forecast run with its forecasts, grouped per pharmacy and
+// medicine. Rows are read under RLS (pharmacy readers and main admins);
+// pharmacyId narrows them to one pharmacy.
+export async function getForecasts({ pharmacyId } = {}) {
+  const supabase = await createClient();
+  const { data: run, error } = await supabase
+    .from("forecast_runs")
+    .select("*")
+    .eq("status", "succeeded")
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load forecast runs: ${error.message}`);
+  if (!run) return { run: null, groups: [], districts: [] };
+
+  // No embedded joins: each embed re-runs the joined table's RLS policy per
+  // forecast row. The few pharmacies, medicines and districts are read once.
+  let forecastQuery = supabase
+    .from("demand_forecasts")
+    .select("pharmacy_id,medicine_id,location_id,forecast_date,horizon_day,normal_qty,event_aware_qty,lower_qty,upper_qty,related_event_ids,explanation")
+    .eq("run_id", run.id);
+  if (pharmacyId) forecastQuery = forecastQuery.eq("pharmacy_id", pharmacyId);
+  const { data: plain, error: rowsError } = await forecastQuery.order("forecast_date").range(0, 4999);
+  if (rowsError) throw new Error(`Could not load forecasts: ${rowsError.message}`);
+
+  const ids = (key) => [...new Set(plain.map((r) => r[key]).filter(Boolean))];
+  const [pharmacies, medicines, locations] = await Promise.all([
+    supabase.from("pharmacies").select("id,code,name").in("id", ids("pharmacy_id")),
+    supabase.from("medicines").select("id,name,strength,unit,dispensing_unit,category:medicine_categories(name)").in("id", ids("medicine_id")),
+    supabase.from("locations").select("id,name").in("id", ids("location_id")),
+  ]);
+  for (const result of [pharmacies, medicines, locations]) {
+    if (result.error) throw new Error(`Could not load forecast details: ${result.error.message}`);
+  }
+  const byId = (list) => new Map(list.map((x) => [x.id, x]));
+  const [pharmacyById, medicineById, locationById] = [byId(pharmacies.data), byId(medicines.data), byId(locations.data)];
+  const rows = plain.map((r) => ({
+    ...r,
+    pharmacy: pharmacyById.get(r.pharmacy_id) ?? null,
+    medicine: medicineById.get(r.medicine_id) ?? null,
+    location: locationById.get(r.location_id) ?? null,
+  }));
+
+  const eventIds = [...new Set(rows.flatMap((r) => r.related_event_ids ?? []))];
+  const eventsById = new Map();
+  for (let i = 0; i < eventIds.length; i += 200) {
+    const { data: evs, error: evError } = await supabase
+      .from("events").select("id,title,started_at").in("id", eventIds.slice(i, i + 200));
+    if (evError) throw new Error(`Could not load events: ${evError.message}`);
+    evs.forEach((e) => eventsById.set(e.id, e));
+  }
+  const groups = groupForecasts(rows, eventsById);
+  return { run, groups, districts: byDistrict(groups) };
+}
+
+const NEIGHBOURS = neighbourMap(geo.features);
+
+// Everything the Event Forecasts page shows for one audience (lib/forecast-view.js
+// viewFor). Each part is read with the user's session, so RLS decides what
+// comes back; the view only chooses what to ask for:
+// - admin: all forecasts, national events, forecast runs.
+// - warehouse: national events only. Forecasts belong to single pharmacies and
+//   RLS does not give them to warehouses, so none are asked for.
+// - pharmacy: the organization's pharmacy (from my_access), its district and
+//   neighbours, its own forecasts and stock.
+export async function getForecastWorkspace({ view, access }) {
+  const supabase = await createClient();
+  let pharmacy = null;
+  if (view === "pharmacy") {
+    const id = access?.organization?.pharmacyId;
+    if (id) {
+      const { data, error } = await supabase
+        .from("pharmacies")
+        .select("id, code, name, organization_id, location:locations (name, location_type)")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error(`Could not load your pharmacy: ${error.message}`);
+      // Only the user's own organization's pharmacy, whatever else RLS may allow.
+      if (data && data.organization_id === access.organization.id) {
+        pharmacy = {
+          id: data.id,
+          name: data.name ?? data.code,
+          district: data.location?.location_type === "district" ? data.location.name : null,
+        };
+      }
+    }
+  }
+
+  // No district: the page asks for it instead of guessing a location.
+  if (view === "pharmacy" && !pharmacy?.district) return { view, pharmacy, setupNeeded: true };
+
+  const [eventData, forecastData, stockRows, registry] = await Promise.all([
+    getEventOverview(),
+    view === "admin"
+      ? getForecasts()
+      : view === "pharmacy" && pharmacy
+        ? getForecasts({ pharmacyId: pharmacy.id })
+        : Promise.resolve({ run: null, groups: [], districts: [] }),
+    view === "pharmacy" && pharmacy
+      ? supabase.from("pharmacy_inventory").select("medicine_id, quantity_on_hand, quantity_reserved").eq("pharmacy_id", pharmacy.id)
+      : Promise.resolve({ data: [] }),
+    // Admin only: how many sites could be forecast at all (they need a district).
+    view === "admin"
+      ? Promise.all([
+          supabase.from("pharmacies").select("id, is_active, location_id"),
+          supabase.from("warehouses").select("id, location_id"),
+        ]).then(([ph, wh]) =>
+          ph.error || wh.error
+            ? null
+            : {
+                pharmacies: ph.data.filter((x) => x.is_active).length,
+                pharmaciesWithDistrict: ph.data.filter((x) => x.is_active && x.location_id).length,
+                warehouses: wh.data.length,
+                warehousesWithDistrict: wh.data.filter((x) => x.location_id).length,
+              }
+        )
+      : Promise.resolve(null),
+  ]);
+  if (stockRows.error) throw new Error(`Could not load stock: ${stockRows.error.message}`);
+
+  const topics = buildTopics(eventData, { days: DEFAULT_PERIOD, now: eventData.now });
+  const scope = pharmacy?.district
+    ? { type: "local", home: pharmacy.district, nearby: NEIGHBOURS.get(pharmacy.district) ?? [] }
+    : { type: "national" };
+  const groups = forecastData.groups;
+
+  // Available units per medicine; only medicines with a stock record.
+  const stock = {};
+  for (const row of stockRows.data ?? []) {
+    stock[row.medicine_id] = (stock[row.medicine_id] ?? 0) + row.quantity_on_hand - row.quantity_reserved;
+  }
+
+  // Newest report per forecast event id, so a forecast's events can link to news.
+  const eventLinks = {};
+  for (const topic of topics) {
+    for (const id of topic.eventIds) {
+      const report = topic.reports.find((r) => r.eventId === id);
+      if (report) eventLinks[id] = { title: report.title, url: report.url, publishedAt: report.publishedAt, topic: topic.label };
+    }
+  }
+
+  return {
+    view,
+    pharmacy,
+    scope,
+    periodDays: DEFAULT_PERIOD,
+    // Sri Lankan calendar day, so "passed" is decided once, on the server.
+    today: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date()),
+    migrationMissing: eventData.migrationMissing,
+    run: forecastData.run,
+    registry,
+    groups,
+    stock,
+    eventLinks,
+    ...buildDemandView({ topics, impacts: eventData.impacts, groups, scope }),
+  };
 }
