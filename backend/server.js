@@ -5,6 +5,7 @@ require("dotenv").config();
 const supabase = require("./src/config/supabase");
 const ingestionRoutes = require("./src/ingestion/routes");
 const { eventIntelRouter } = require("./src/event-intel/routes");
+const { forecastingRouter } = require("./src/forecasting/routes");
 const { medicinesRouter, warehouseRouter } = require("./src/warehouse");
 const { pharmacyRouter } = require("./src/pharmacy");
 const { coldChainRouter } = require("./src/cold-chain");
@@ -52,6 +53,8 @@ app.get("/api/health", async (req, res) => {
 app.use("/api/ingestion", ingestionRoutes);
 // Component 1: NLP analysis of collected articles (see src/event-intel/).
 app.use("/api/event-intel", eventIntelRouter);
+// Component 1: event-aware demand forecasting (see src/forecasting/).
+app.use("/api/forecasting", forecastingRouter);
 // Optional scheduled collection + analysis (minutes; 0 or unset = off). Runs
 // inside this process, so it only works while the backend is running.
 const pipelineInterval = Number(process.env.EVENT_INTEL_PIPELINE_INTERVAL_MINUTES) || 0;
