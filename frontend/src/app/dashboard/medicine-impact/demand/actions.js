@@ -44,7 +44,7 @@ export async function runForecast() {
   if (!user) return { ok: false, error: "Only admins can run forecasts." };
   const result = await callBackend("/api/forecasting/run", { method: "POST", body: { horizonDays: 30, triggeredBy: user.id } }, 180_000);
   if (!result.ok) return { ok: false, error: result.error };
-  revalidatePath("/dashboard/medicine-impact/forecasts");
+  revalidatePath("/dashboard/medicine-impact", "layout");
   return { ok: true, run: result.body };
 }
 
@@ -78,4 +78,16 @@ export async function getObserved({ runId, pharmacyId, medicineId, days = 56 }) 
   const result = await callBackend(`/api/forecasting/runs/${runId}/observed?${query}`, {}, 60_000);
   if (!result.ok) return { ok: false, error: result.error };
   return { ok: true, ...result.body };
+}
+
+// Demand across all pharmacies, per medicine and district, for warehouses and
+// the admin. The backend withholds any figure that would be one pharmacy's own
+// (fewer than 2 pharmacies), so only totals and directions reach the page.
+export async function getDemandSummary(runId) {
+  if (!UUID.test(runId ?? "")) return { ok: false, error: "Invalid forecast run." };
+  const { access } = await requireUser();
+  const view = viewFor(access);
+  if (view !== "warehouse" && view !== "admin") return { ok: false, error: "This summary is for warehouses." };
+  const result = await callBackend(`/api/forecasting/runs/${runId}/summary`, {}, 60_000);
+  return result.ok ? { ok: true, ...result.body } : { ok: false, error: result.error };
 }

@@ -2,11 +2,11 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { ChevronDownIcon, FlaskConicalIcon } from "lucide-react";
-import { getObserved } from "@/app/dashboard/medicine-impact/forecasts/actions";
+import { getObserved } from "@/app/dashboard/medicine-impact/demand/actions";
 import { EmptyState } from "@/components/app/states";
 import { ForecastChart } from "@/components/dashboard/forecast-chart";
 import { ChangeBadge } from "@/components/dashboard/status-badges";
-import { NewsLink } from "@/components/event-intel/area-list";
+import { NewsLink } from "@/components/event-intel/news-link";
 import { focusRing, plural } from "@/components/event-intel/shared";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -54,25 +54,25 @@ function toDays(start, series) {
   return series ? series.qty.map((qty, i) => ({ date: addDays(start, i), qty, stockout: series.stockout[i] })) : [];
 }
 
-export function ForecastDetails({ data, observed, seriesKey, onSeries }) {
+// Forecasts per pharmacy and medicine, for pharmacies (their own) and the admin.
+// Warehouses see totals across pharmacies instead (DemandSummary).
+// initialSeries: the medicine to chart first, e.g. chosen on the Events page.
+export function ForecastDetails({ data, observed, initialSeries = null }) {
   const { run, groups, view } = data;
   const [horizon, setHorizon] = useState(14);
-
-  if (view === "warehouse") {
-    return (
-      <section id="forecast-details" aria-labelledby="forecast-title" className="scroll-mt-20">
-        <h2 id="forecast-title" className="font-semibold">Demand forecasts</h2>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          Forecasts are made from each pharmacy&apos;s own sales and stay with that pharmacy, so quantities are not shown to warehouses.
-          The map and lists above come from events only.
-        </p>
-      </section>
-    );
-  }
+  const [seriesKey, onSeries] = useState(initialSeries);
+  // Opened from the Events page: bring the chosen forecast into view. The
+  // section streams in after navigation, so the #forecast-details hash alone
+  // does not scroll.
+  useEffect(() => {
+    if (!initialSeries) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("forecast-details")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  }, [initialSeries]);
 
   const header = (
     <div className="flex flex-wrap items-center gap-2">
-      <h2 id="forecast-title" className="font-semibold">{view === "pharmacy" ? "Your demand forecast" : "Demand forecasts"}</h2>
+      <h2 id="forecast-title" className="font-semibold">{view === "pharmacy" ? "Your demand forecast" : "Forecasts by pharmacy"}</h2>
       {run && run.data_provenance !== "pos" && (
         <Badge variant="outline" className="border-warning/40 text-warning">
           <FlaskConicalIcon aria-hidden="true" />
@@ -196,7 +196,7 @@ export function ForecastDetails({ data, observed, seriesKey, onSeries }) {
   );
 }
 
-function HorizonSwitch({ value, onChange }) {
+export function HorizonSwitch({ value, onChange }) {
   return (
     <div role="group" aria-label="Forecast horizon" className="flex rounded-md border p-0.5">
       {FORECAST_HORIZONS.map((days) => (

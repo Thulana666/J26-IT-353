@@ -215,4 +215,4 @@ async function loadEvents(db, { pharmacies, country, topicOf, referenceImpacts }
   return events;
 }
 
-module.exports = { loadDataset, buildDailySeries, endOfDayOnHand, coverageFor, localDay, addDays, dayDiff };
+module.exports = { loadDataset, buildDailySeries, endOfDayOnHand, coverageFor, localDay, addDays, dayDiff, readAll };

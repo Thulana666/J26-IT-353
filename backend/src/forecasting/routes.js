@@ -6,7 +6,8 @@ const express = require("express");
 const supabase = require("../config/supabase");
 const { isAuthorized } = require("../ingestion/auth");
 const { ForecastUnavailable, callAi, runForecast } = require("./run");
-const { addDays, buildDailySeries, endOfDayOnHand } = require("./prepare");
+const { addDays, buildDailySeries, dayDiff, endOfDayOnHand, localDay, readAll } = require("./prepare");
+const { MIN_PHARMACIES, summarise } = require("./summary");
 
 const router = express.Router();
 
@@ -106,6 +107,57 @@ router.get("/runs/:id/observed", async (req, res) => {
         provenance: [...new Set(lines.map((l) => l.sale.source))], ...daily };
     }));
     res.json({ start, end, series });
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
+// GET /api/forecasting/runs/:id/summary -> per medicine, across all
+// pharmacies: units sold in the last 7/14/30 days before the forecast and
+// units expected in the next 7/14/30 days, with the direction per district.
+// District figures are withheld where fewer than MIN_PHARMACIES pharmacies
+// sell the medicine (see summary.js). The caller checks the user's role.
+router.get("/runs/:id/summary", async (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(400).json({ error: "Invalid run id" });
+  try {
+    const { data: run, error } = await supabase.from("forecast_runs")
+      .select("id,status,model_version,data_provenance,history_end,horizon_days").eq("id", req.params.id).maybeSingle();
+    if (error) throw error;
+    if (!run?.history_end) return res.status(404).json({ error: "Run not found" });
+
+    const forecasts = await readAll(() => supabase.from("demand_forecasts")
+      .select("pharmacy_id,medicine_id,location_id,horizon_day,normal_qty,event_aware_qty")
+      .eq("run_id", run.id).order("id"));
+    const pharmacyIds = [...new Set(forecasts.map((f) => f.pharmacy_id))];
+    const medicineIds = [...new Set(forecasts.map((f) => f.medicine_id))];
+    const locationIds = [...new Set(forecasts.map((f) => f.location_id).filter(Boolean))];
+    if (pharmacyIds.length === 0) return res.json({ run, minPharmacies: MIN_PHARMACIES, medicines: [] });
+
+    const end = run.history_end;
+    // Same sales the run was made from (never real and synthetic mixed).
+    const sources = run.data_provenance === "mixed" ? ["synthetic_seed", "pos"] : [run.data_provenance];
+    const [lines, medicineRows, locationRows] = await Promise.all([
+      readAll(() => supabase.from("sale_items")
+        .select("id,pharmacy_id,medicine_id,quantity,sold_at,sale:sales!inner(source)")
+        .in("pharmacy_id", pharmacyIds).in("medicine_id", medicineIds).in("sale.source", sources)
+        .gte("sold_at", `${addDays(end, -31)}T00:00:00Z`).lte("sold_at", `${addDays(end, 1)}T00:00:00Z`)
+        .order("id")),
+      readAll(() => supabase.from("medicines")
+        .select("id,name,strength,unit,dispensing_unit,category:medicine_categories(name)").in("id", medicineIds).order("id")),
+      locationIds.length ? readAll(() => supabase.from("locations").select("id,name").in("id", locationIds).order("id")) : [],
+    ]);
+
+    const sold = lines
+      .map((l) => ({ ...l, daysBeforeEnd: dayDiff(localDay(l.sold_at), end) }))
+      .filter((l) => l.daysBeforeEnd >= 0 && l.daysBeforeEnd < 30);
+    const medicines = new Map(medicineRows.map((m) => [m.id, {
+      name: [m.name, m.strength].filter(Boolean).join(" "),
+      // Pharmacy sales and forecasts are in dispensing units, not warehouse packs.
+      unit: m.dispensing_unit ?? m.unit ?? "units",
+      category: m.category?.name ?? null,
+    }]));
+    const districts = new Map(locationRows.map((l) => [l.id, l.name]));
+    res.json({ run, minPharmacies: MIN_PHARMACIES, medicines: summarise({ forecasts, sold, medicines, districts }) });
   } catch (err) {
     fail(res, err);
   }

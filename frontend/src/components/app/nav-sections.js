@@ -10,7 +10,6 @@ import {
   ClipboardList,
   Cpu,
   Earth,
-  FileText,
   FileChartColumn,
   FlaskConical,
   History,
@@ -126,13 +125,9 @@ export const NAV_SECTIONS = [
     id: "intelligence",
     title: "Intelligence",
     items: [
-      { label: "Event overview", href: "/dashboard/medicine-impact", icon: Earth },
-      { label: "Events", href: "/dashboard/medicine-impact/events", icon: TriangleAlert },
-      { label: "News", href: "/dashboard/medicine-impact/news", icon: Newspaper },
-      { label: "Articles and sources", href: "/dashboard/medicine-impact/articles", icon: FileText },
-      { label: "Medicine impact", href: "/dashboard/medicine-impact/analysis", icon: Pill },
+      { label: "Events", href: "/dashboard/medicine-impact", icon: Earth },
       { label: "Demand", href: "/dashboard/medicine-impact/demand", icon: ChartLine },
-      { label: "Event forecasts", href: "/dashboard/medicine-impact/forecasts", icon: TrendingUp },
+      { label: "News and sources", href: "/dashboard/medicine-impact/news", icon: Newspaper },
       { label: "Pharmacy demand", href: "/dashboard/pharmacy/analytics", icon: TrendingUp },
       {
         label: "Forecast evaluation",

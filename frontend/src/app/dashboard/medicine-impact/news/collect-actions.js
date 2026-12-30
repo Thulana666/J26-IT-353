@@ -38,8 +38,7 @@ export async function refreshArticles() {
     return { ok: false, error: body.error || `The backend returned HTTP ${response.status}.` };
   }
 
-  revalidatePath("/dashboard/medicine-impact/articles");
-  revalidatePath("/dashboard/medicine-impact");
+  revalidatePath("/dashboard/medicine-impact", "layout");
   return {
     ok: true,
     inserted: body.inserted ?? 0,
@@ -83,7 +82,6 @@ export async function analyseArticles() {
     return { ok: false, error: body.error || `The backend returned HTTP ${response.status}.` };
   }
 
-  revalidatePath("/dashboard/medicine-impact/articles");
-  revalidatePath("/dashboard/medicine-impact/events");
+  revalidatePath("/dashboard/medicine-impact", "layout");
   return { ok: true, analysis: summarizeAnalysis(body) };
 }

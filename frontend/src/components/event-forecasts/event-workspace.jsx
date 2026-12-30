@@ -1,16 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronDownIcon, MapPinIcon, XIcon } from "lucide-react";
 import { EmptyState } from "@/components/app/states";
 import { DistrictMap } from "@/components/event-intel/district-map";
-import { NewsLink } from "@/components/event-intel/area-list";
+import { NewsLink } from "@/components/event-intel/news-link";
 import { HeatSwatch, day, focusRing, plural } from "@/components/event-intel/shared";
 import styles from "@/components/event-intel/heat.module.css";
 import { Button } from "@/components/ui/button";
 import { legendFor, mapLevel } from "@/lib/forecast-view";
 import { cn } from "@/lib/utils";
-import { ForecastDetails } from "./forecast-details";
 
 const EVENT_LIMIT = 6;
 const MEDICINE_LIMIT = 8;
@@ -22,16 +22,16 @@ const COPY = {
   pharmacy: { medicines: "Medicines you may need more of", watch: "Your area" },
 };
 
-// Map, district panel, medicine ranking, events and forecast details of the
-// Event Forecasts page. District and event choices filter every part; nothing
-// is fetched again except a forecast's past sales.
-export function DemandWorkspace({ data, observed }) {
+// Map, district panel, medicine ranking and events of the Events page.
+// District and event choices filter every part; nothing is fetched again.
+// A medicine's forecast opens on the Demand page.
+export function EventWorkspace({ data }) {
   const local = data.scope.type === "local";
   const [district, setDistrict] = useState(local ? data.scope.home : null);
   const [eventKey, setEventKey] = useState(null);
   const [hovered, setHovered] = useState(null);
-  const [seriesKey, setSeriesKey] = useState(data.groups[0]?.key ?? null);
   const copy = COPY[data.view];
+  const router = useRouter();
 
   const event = data.events.find((e) => e.key === eventKey) ?? null;
   const events = useMemo(
@@ -59,11 +59,7 @@ export function DemandWorkspace({ data, observed }) {
     note: !d.inArea ? "Outside your area" : event ? `${event.label}: not reported here` : `No event reported here in the last ${data.periodDays} days`,
   }));
 
-  const showSeries = (key) => {
-    setSeriesKey(key);
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    requestAnimationFrame(() => document.getElementById("forecast-details")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }));
-  };
+  const showSeries = (key) => router.push(`/dashboard/medicine-impact/demand?series=${encodeURIComponent(key)}`);
 
   if (data.events.length === 0 && data.groups.length === 0) {
     return (
@@ -75,8 +71,8 @@ export function DemandWorkspace({ data, observed }) {
 
   const home = local ? data.scope.home : null;
 
-  // Map and district first: where events are and what they may need. Then the
-  // forecast quantities, and the full event list last.
+  // Map and district first: where events are and what they may need. The
+  // event list follows.
   return (
     <div className={cn(styles.heat, "flex flex-col gap-8")}>
       <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
@@ -122,8 +118,6 @@ export function DemandWorkspace({ data, observed }) {
           />
         </div>
       </div>
-
-      <ForecastDetails data={data} observed={observed} seriesKey={seriesKey} onSeries={setSeriesKey} />
 
       <EventList
         events={events}
@@ -231,7 +225,7 @@ function DistrictPanel({ district, view, eventKey, groups, onShowSeries, clear }
         )}
       </div>
       {!district.inArea ? (
-        <p className="mt-1 text-sm text-muted-foreground">Events outside your district and its neighbours are not shown here. Event overview has the whole country.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Events outside your district and its neighbours are not shown here. Every detected event is listed in News and sources.</p>
       ) : events.length === 0 ? (
         <p className="mt-1 text-sm text-muted-foreground">No event is reported as affecting this district.</p>
       ) : (
@@ -272,7 +266,7 @@ function DistrictPanel({ district, view, eventKey, groups, onShowSeries, clear }
 }
 
 function forecastNote(medicine, view, groups) {
-  // Warehouses see no quantities; the Demand forecasts section says why, once.
+  // Warehouses see totals across pharmacies on the Demand page instead.
   if (view === "warehouse") return null;
   const series = groups.filter((g) => medicine.series.includes(g.key));
   if (series.length === 0) return view === "pharmacy" ? "No forecast for this medicine at your pharmacy" : "No forecast for this category";

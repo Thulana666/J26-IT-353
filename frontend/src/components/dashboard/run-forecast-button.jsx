@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { runForecast } from "@/app/dashboard/medicine-impact/forecasts/actions";
+import { runForecast } from "@/app/dashboard/medicine-impact/demand/actions";
 import { RefreshCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";

@@ -353,15 +353,6 @@ export async function getEventOverview() {
   };
 }
 
-// Medicine categories that the events of the period may affect, from stored
-// impacts or the reference list (lib/event-medicine-map.js). No quantities.
-export async function getMedicineImpacts() {
-  const eventData = await getEventOverview();
-  const topics = buildTopics(eventData, { days: DEFAULT_PERIOD, now: eventData.now });
-  const { medicines, events } = buildDemandView({ topics, impacts: eventData.impacts });
-  return { periodDays: DEFAULT_PERIOD, migrationMissing: eventData.migrationMissing, medicines, events, storedImpacts: eventData.impacts.length };
-}
-
 // Recorded sales per medicine: the last 28 days of the latest forecast run's
 // history against the 28 days before. Read through the backend (sales are
 // pharmacy-private): admins see all pharmacies, pharmacy members their own
@@ -411,8 +402,9 @@ export async function getRecordedDemand({ view, access, getObserved }) {
 // Latest successful forecast run with its forecasts, grouped per pharmacy and
 // medicine. Rows are read under RLS (pharmacy readers and main admins);
 // pharmacyId narrows them to one pharmacy.
-export async function getForecasts({ pharmacyId } = {}) {
-  const supabase = await createClient();
+// The newest finished forecast run. Runs are readable by every approved user;
+// the forecast rows themselves are not (RLS).
+async function getLatestRun(supabase) {
   const { data: run, error } = await supabase
     .from("forecast_runs")
     .select("*")
@@ -421,6 +413,12 @@ export async function getForecasts({ pharmacyId } = {}) {
     .limit(1)
     .maybeSingle();
   if (error) throw new Error(`Could not load forecast runs: ${error.message}`);
+  return run;
+}
+
+export async function getForecasts({ pharmacyId } = {}) {
+  const supabase = await createClient();
+  const run = await getLatestRun(supabase);
   if (!run) return { run: null, groups: [], districts: [] };
 
   // No embedded joins: each embed re-runs the joined table's RLS policy per
@@ -505,7 +503,10 @@ export async function getForecastWorkspace({ view, access }) {
       ? getForecasts()
       : view === "pharmacy" && pharmacy
         ? getForecasts({ pharmacyId: pharmacy.id })
-        : Promise.resolve({ run: null, groups: [], districts: [] }),
+        : // Warehouses: the run only, for totals across pharmacies from the backend.
+          view === "warehouse"
+          ? getLatestRun(supabase).then((run) => ({ run, groups: [], districts: [] }))
+          : Promise.resolve({ run: null, groups: [], districts: [] }),
     view === "pharmacy" && pharmacy
       ? supabase.from("pharmacy_inventory").select("medicine_id, quantity_on_hand, quantity_reserved").eq("pharmacy_id", pharmacy.id)
       : Promise.resolve({ data: [] }),
