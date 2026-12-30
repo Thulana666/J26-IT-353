@@ -24,6 +24,9 @@ const DESCRIPTIONS = {
   pharmacy: "What your pharmacy has sold, and what it is expected to sell.",
 };
 
+// Events from this many days are named next to the medicines they may affect.
+const EVENT_DAYS = 30;
+
 const first = (value) => (Array.isArray(value) ? value[0] : value);
 
 export default async function DemandPage({ searchParams }) {
@@ -52,7 +55,7 @@ export default async function DemandPage({ searchParams }) {
 async function Demand({ view, access, series }) {
   let data;
   try {
-    data = await getForecastWorkspace({ view, access });
+    data = await getForecastWorkspace({ view, access, days: EVENT_DAYS });
   } catch (error) {
     unstable_rethrow(error);
     console.error(error);
@@ -89,7 +92,12 @@ async function Demand({ view, access, series }) {
   return (
     <div className="flex flex-col gap-10">
       {wantsSummary && (
-        <DemandSummary summary={summary} today={data.today} title={view === "admin" ? "Across all pharmacies" : "Expected demand"} />
+        <DemandSummary
+          summary={summary}
+          today={data.today}
+          title={view === "admin" ? "Across all pharmacies" : "Expected demand"}
+          events={{ days: EVENT_DAYS, byCategory: Object.fromEntries(data.medicines.map((m) => [m.category, m.events.map((e) => e.label)])) }}
+        />
       )}
       {wantsOwn && <ForecastDetails data={data} observed={observed} initialSeries={series} />}
       {wantsOwn && (sales.error ? <ErrorState title="Sales could not be loaded" message={sales.error} /> : <RecentSales data={sales} view={view} />)}

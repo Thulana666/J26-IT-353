@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ArrowDownRightIcon, ArrowUpRightIcon, FlaskConicalIcon, MinusIcon } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { ChangeBadge } from "@/components/dashboard/status-badges";
@@ -29,7 +30,9 @@ const DIRECTION = {
 // Units sold before the forecast against units expected after it, per medicine,
 // added up over all pharmacies. Figures that would be one pharmacy's own are
 // withheld by the backend; only the direction is shown for those.
-export function DemandSummary({ summary, today, title }) {
+// events: { days, byCategory: { [category]: [event labels] } } from recent news.
+export function DemandSummary({ summary, today, title, events = null }) {
+  const eventsOf = (m) => events?.byCategory[m.category] ?? [];
   const [horizon, setHorizon] = useState(14);
 
   if (!summary) return null;
@@ -94,6 +97,7 @@ export function DemandSummary({ summary, today, title }) {
                 </p>
               )}
               <Districts districts={m.districts} horizon={horizon} />
+              <InTheNews labels={eventsOf(m)} />
               <p className="text-xs text-muted-foreground">
                 {[m.category, `per ${m.unit}`, `${m.pharmacies} ${m.pharmacies === 1 ? "pharmacy" : "pharmacies"}`].filter(Boolean).join(" · ")}
               </p>
@@ -135,6 +139,7 @@ export function DemandSummary({ summary, today, title }) {
                 )}
                 <TableCell className="min-w-48 whitespace-normal">
                   <Districts districts={m.districts} horizon={horizon} />
+                  <InTheNews labels={eventsOf(m)} />
                 </TableCell>
               </TableRow>
             );
@@ -145,8 +150,28 @@ export function DemandSummary({ summary, today, title }) {
         In each medicine&apos;s dispensing unit, added up over all pharmacies. A district&apos;s figure is shown only where at least{" "}
         {minPharmacies} pharmacies sell the medicine; elsewhere only whether it is rising or falling. Changes under 5% count as about
         the same. Out-of-stock days lower past sales, so part of a rise can be stock catching up.
+        {events && (
+          <>
+            {" "}
+            &ldquo;In the news&rdquo; names events of the last {events.days} days that a reference list links to the medicine; it does
+            not show that they changed sales.
+          </>
+        )}
       </p>
     </section>
+  );
+}
+
+// Events of the period linked to the medicine's category, with a way to see them.
+function InTheNews({ labels }) {
+  if (labels.length === 0) return null;
+  return (
+    <p className="text-xs text-muted-foreground">
+      In the news: {labels.join(", ")}{" "}
+      <Link href="/dashboard/medicine-impact" className="underline underline-offset-4 hover:text-foreground">
+        See where
+      </Link>
+    </p>
   );
 }
 

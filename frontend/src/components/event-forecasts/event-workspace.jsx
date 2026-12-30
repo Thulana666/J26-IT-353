@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDownIcon, MapPinIcon, XIcon } from "lucide-react";
 import { EmptyState } from "@/components/app/states";
+import { ChangeBadge } from "@/components/dashboard/status-badges";
 import { DistrictMap } from "@/components/event-intel/district-map";
 import { NewsLink } from "@/components/event-intel/news-link";
 import { HeatSwatch, day, focusRing, plural } from "@/components/event-intel/shared";
@@ -15,6 +17,10 @@ import { cn } from "@/lib/utils";
 const EVENT_LIMIT = 6;
 const MEDICINE_LIMIT = 8;
 const WATCH_LIMIT = 5;
+// The Demand page's default horizon, so both pages show the same figure.
+const SUMMARY_HORIZON = 14;
+const DEMAND_PATH = "/dashboard/medicine-impact/demand";
+const DIRECTION_LABELS = { up: "rising", down: "falling", steady: "about the same", unknown: "no recent sales" };
 
 const COPY = {
   admin: { medicines: "Medicines with a possible demand increase", watch: "Districts with the most events" },
@@ -25,7 +31,9 @@ const COPY = {
 // Map, district panel, medicine ranking and events of the Events page.
 // District and event choices filter every part; nothing is fetched again.
 // A medicine's forecast opens on the Demand page.
-export function EventWorkspace({ data }) {
+// summary: expected demand across pharmacies (warehouse and admin), or null.
+// longerPeriod: link to a longer period, offered when nothing is found.
+export function EventWorkspace({ data, summary = null, longerPeriod = null }) {
   const local = data.scope.type === "local";
   const [district, setDistrict] = useState(local ? data.scope.home : null);
   const [eventKey, setEventKey] = useState(null);
@@ -59,11 +67,27 @@ export function EventWorkspace({ data }) {
     note: !d.inArea ? "Outside your area" : event ? `${event.label}: not reported here` : `No event reported here in the last ${data.periodDays} days`,
   }));
 
+  // Forecast medicines per category, to sit next to the event-linked categories.
+  const expected = new Map();
+  for (const m of summary?.medicines ?? []) {
+    if (!expected.has(m.category)) expected.set(m.category, []);
+    expected.get(m.category).push(m);
+  }
+
   const showSeries = (key) => router.push(`/dashboard/medicine-impact/demand?series=${encodeURIComponent(key)}`);
 
   if (data.events.length === 0 && data.groups.length === 0) {
     return (
-      <EmptyState title={data.migrationMissing ? "Event analysis is not set up" : "No events detected in the last 90 days"}>
+      <EmptyState
+        title={data.migrationMissing ? "Event analysis is not set up" : `No events detected in the last ${data.periodDays} days`}
+        action={
+          longerPeriod && !data.migrationMissing ? (
+            <Button variant="outline" size="sm" nativeButton={false} render={<Link href={longerPeriod} />}>
+              Show a longer period
+            </Button>
+          ) : null
+        }
+      >
         The map and medicine list appear once analysed news describes an event in Sri Lanka.
       </EmptyState>
     );
@@ -113,6 +137,8 @@ export function EventWorkspace({ data }) {
             medicines={medicines}
             view={data.view}
             groups={data.groups}
+            expected={summary ? expected : null}
+            demoSales={summary ? summary.run.data_provenance !== "pos" : false}
             onSelectDistrict={setDistrict}
             onShowSeries={showSeries}
           />
@@ -273,14 +299,31 @@ function forecastNote(medicine, view, groups) {
   return plural(series.length, "forecast");
 }
 
-function MedicineRanking({ title, medicines, view, groups, onSelectDistrict, onShowSeries }) {
+// Expected demand across pharmacies for the forecast medicines of a category,
+// next 14 days. Direction only where one pharmacy's figures would show.
+function ExpectedNote({ list }) {
+  if (!list?.length) return <span>No sales forecast</span>;
+  const top = [...list].sort((a, b) => (b.horizons[SUMMARY_HORIZON].change ?? -Infinity) - (a.horizons[SUMMARY_HORIZON].change ?? -Infinity))[0];
+  const t = top.horizons[SUMMARY_HORIZON];
+  return (
+    <span className="inline-flex items-center gap-1">
+      {list.length > 1 ? "Sales forecast, up to" : "Sales forecast"}
+      {top.shareable && t.change !== null ? <ChangeBadge value={Math.round(t.change * 100)} /> : <span>{DIRECTION_LABELS[t.direction]}</span>}
+    </span>
+  );
+}
+
+function MedicineRanking({ title, medicines, view, groups, expected, demoSales, onSelectDistrict, onShowSeries }) {
   const [open, setOpen] = useState(null);
   const [all, setAll] = useState(false);
   const shown = all ? medicines : medicines.slice(0, MEDICINE_LIMIT);
   return (
     <section aria-labelledby="medicines-title">
       <h2 id="medicines-title" className="font-semibold">{title}</h2>
-      <p className="mt-0.5 text-sm text-muted-foreground">Linked to the events by a reference list that a pharmacist should check. A possible increase, not a measured one.</p>
+      <p className="mt-0.5 text-sm text-muted-foreground">
+        Linked to the events by a reference list that a pharmacist should check. A possible increase, not a measured one.
+        {expected && ` The sales forecast compares the next ${SUMMARY_HORIZON} days with the ${SUMMARY_HORIZON} days before, over all pharmacies${demoSales ? ", from demo sales of the SAMPLE pharmacies" : ""}.`}
+      </p>
       {medicines.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">No event here is linked to a medicine.</p>
       ) : (
@@ -303,7 +346,11 @@ function MedicineRanking({ title, medicines, view, groups, onSelectDistrict, onS
                       {m.districts.length > 0 ? ` · ${plural(m.districts.length, "district")}` : " · district not stated"}
                     </span>
                   </span>
-                  {view !== "warehouse" && <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{forecastNote(m, view, groups)}</span>}
+                  {expected ? (
+                    <span className="shrink-0 pt-0.5 text-xs text-muted-foreground"><ExpectedNote list={expected.get(m.category)} /></span>
+                  ) : (
+                    view !== "warehouse" && <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{forecastNote(m, view, groups)}</span>
+                  )}
                   <ChevronDownIcon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
                 </button>
                 {isOpen && (
@@ -325,6 +372,33 @@ function MedicineRanking({ title, medicines, view, groups, onSelectDistrict, onS
                             {name}
                           </Button>
                         ))}
+                      </div>
+                    )}
+                    {expected?.get(m.category)?.length > 0 && (
+                      <div className="space-y-0.5">
+                        <p className="text-muted-foreground">Expected across pharmacies, next {SUMMARY_HORIZON} days</p>
+                        <ul>
+                          {expected.get(m.category).map((x) => {
+                            const t = x.horizons[SUMMARY_HORIZON];
+                            return (
+                              <li key={x.medicineId} className="flex flex-wrap items-center gap-x-2">
+                                <span className="font-medium">{x.name}</span>
+                                <span className="text-xs text-muted-foreground">per {x.unit}</span>
+                                {x.shareable ? (
+                                  <>
+                                    <span className="tabular-nums">{t.expected.toLocaleString()} expected, {t.sold.toLocaleString()} sold before</span>
+                                    {t.change !== null && <ChangeBadge value={Math.round(t.change * 100)} />}
+                                  </>
+                                ) : (
+                                  <span className="text-muted-foreground">{DIRECTION_LABELS[t.direction]}</span>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                        <Link href={DEMAND_PATH} className={cn("inline-block rounded-sm text-muted-foreground underline underline-offset-4 hover:text-foreground", focusRing)}>
+                          Demand by district
+                        </Link>
                       </div>
                     )}
                     {series.length > 0 && (
@@ -384,6 +458,7 @@ function EventList({ events, view, local, selectedKey, onToggleMap, onSelectDist
                       <span className="block text-muted-foreground">
                         {where} · {plural(e.reports, "report")}
                         {e.latest && `, latest ${day(e.latest.publishedAt)}`}
+                        {e.newThisWeek > 0 && <span className="font-medium text-foreground"> · {e.newThisWeek} new this week</span>}
                       </span>
                     </span>
                     <span className="hidden max-w-56 shrink-0 truncate text-muted-foreground sm:block">

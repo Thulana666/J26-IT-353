@@ -70,3 +70,13 @@ test("stock cover needs a stock record and an expected sale", () => {
   assert.equal(stockCover(undefined, 70, 14), null);
   assert.equal(stockCover(30, 0, 14), null);
 });
+
+test("new this week counts only reports of the last 7 days", () => {
+  const dengue = {
+    ...topic("Dengue", "dengue", ["Colombo"]),
+    reports: ["2026-12-29T08:00:00Z", "2026-12-24T08:00:00Z", "2026-12-20T08:00:00Z"].map((publishedAt) => ({ title: "Dengue", url: null, publishedAt })),
+  };
+  const view = buildDemandView({ topics: [dengue], now: Date.parse("2026-12-30T08:00:00Z") });
+  assert.equal(view.events[0].reports, 3);
+  assert.equal(view.events[0].newThisWeek, 2);
+});

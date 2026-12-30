@@ -463,15 +463,17 @@ export async function getForecasts({ pharmacyId } = {}) {
 
 const NEIGHBOURS = neighbourMap(geo.features);
 
-// Everything the Event Forecasts page shows for one audience (lib/forecast-view.js
-// viewFor). Each part is read with the user's session, so RLS decides what
-// comes back; the view only chooses what to ask for:
+// Everything the Events and Demand pages show for one audience
+// (lib/forecast-view.js viewFor). Each part is read with the user's session, so
+// RLS decides what comes back; the view only chooses what to ask for:
 // - admin: all forecasts, national events, forecast runs.
-// - warehouse: national events only. Forecasts belong to single pharmacies and
-//   RLS does not give them to warehouses, so none are asked for.
+// - warehouse: national events and the latest run. Forecasts belong to single
+//   pharmacies and RLS does not give them to warehouses; totals across
+//   pharmacies come from the backend (demand/actions.js getDemandSummary).
 // - pharmacy: the organization's pharmacy (from my_access), its district and
 //   neighbours, its own forecasts and stock.
-export async function getForecastWorkspace({ view, access }) {
+// days: how far back events are counted.
+export async function getForecastWorkspace({ view, access, days = DEFAULT_PERIOD }) {
   const supabase = await createClient();
   let pharmacy = null;
   if (view === "pharmacy") {
@@ -529,7 +531,7 @@ export async function getForecastWorkspace({ view, access }) {
   ]);
   if (stockRows.error) throw new Error(`Could not load stock: ${stockRows.error.message}`);
 
-  const topics = buildTopics(eventData, { days: DEFAULT_PERIOD, now: eventData.now });
+  const topics = buildTopics(eventData, { days, now: eventData.now });
   const scope = pharmacy?.district
     ? { type: "local", home: pharmacy.district, nearby: NEIGHBOURS.get(pharmacy.district) ?? [] }
     : { type: "national" };
@@ -554,7 +556,7 @@ export async function getForecastWorkspace({ view, access }) {
     view,
     pharmacy,
     scope,
-    periodDays: DEFAULT_PERIOD,
+    periodDays: days,
     // Sri Lankan calendar day, so "passed" is decided once, on the server.
     today: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date()),
     migrationMissing: eventData.migrationMissing,
@@ -563,6 +565,6 @@ export async function getForecastWorkspace({ view, access }) {
     groups,
     stock,
     eventLinks,
-    ...buildDemandView({ topics, impacts: eventData.impacts, groups, scope }),
+    ...buildDemandView({ topics, impacts: eventData.impacts, groups, scope, now: eventData.now }),
   };
 }

@@ -59,9 +59,12 @@ export function increasesOf(topic, impacts = []) {
 
 const reportOf = (r) => (r ? { title: r.title, url: r.url, source: r.source, publishedAt: r.publishedAt } : null);
 
+const WEEK = 7 * 86_400_000;
+
 // scope: { type: "national" } or { type: "local", home, nearby: [...] }.
 // groups: forecast series the user may read (lib/forecasts.js groupForecasts).
-export function buildDemandView({ topics, impacts = [], groups = [], scope = { type: "national" } }) {
+// now: the time "new this week" is counted back from.
+export function buildDemandView({ topics, impacts = [], groups = [], scope = { type: "national" }, now = Date.now() }) {
   const local = scope.type === "local";
   const area = local ? new Set([scope.home, ...scope.nearby]) : new Set(DISTRICTS);
 
@@ -82,6 +85,8 @@ export function buildDemandView({ topics, impacts = [], groups = [], scope = { t
         isDisease: topic.isDisease,
         eventIds: topic.eventIds,
         reports: topic.reports.length,
+        // Reports published in the last 7 days: what changed since last week.
+        newThisWeek: topic.reports.filter((r) => now - Date.parse(r.publishedAt) <= WEEK).length,
         latest: reportOf(topic.reports[0]),
         located: topic.affected.length > 0,
         districtsTotal: topic.affected.length,

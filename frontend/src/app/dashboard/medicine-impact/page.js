@@ -8,6 +8,8 @@ import { formatNumber } from "@/lib/format";
 import { viewFor } from "@/lib/forecast-view";
 import geo from "@/lib/geo/sri-lanka-districts.json";
 import { getNavItem } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
+import { getDemandSummary } from "./demand/actions";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -26,15 +28,24 @@ const DESCRIPTIONS = {
 
 const link = "underline underline-offset-4 hover:text-foreground";
 
-export default async function EventsPage() {
+// What is going on now first; 90 days for slower events (and quieter months).
+const PERIODS = [30, 90];
+const BASE_PATH = "/dashboard/medicine-impact";
+const first = (value) => (Array.isArray(value) ? value[0] : value);
+
+export default async function EventsPage({ searchParams }) {
   const { access } = await requireUser();
   const view = viewFor(access);
+  const requested = first((await searchParams).days);
+  const days = PERIODS.find((d) => String(d) === requested) ?? PERIODS[0];
   return (
     <>
-      <PageHeader title={page.title} description={DESCRIPTIONS[view] ?? page.description} mock={false} />
+      <PageHeader title={page.title} description={DESCRIPTIONS[view] ?? page.description} mock={false}>
+        {view && <PeriodSwitch days={days} />}
+      </PageHeader>
       {view ? (
-        <Suspense fallback={<OverviewSkeleton />}>
-          <Workspace view={view} access={access} />
+        <Suspense key={days} fallback={<OverviewSkeleton />}>
+          <Workspace view={view} access={access} days={days} />
         </Suspense>
       ) : (
         <EmptyState title="Events are not available for this account">
@@ -45,12 +56,32 @@ export default async function EventsPage() {
   );
 }
 
-async function Workspace({ view, access }) {
+function PeriodSwitch({ days }) {
+  return (
+    <nav aria-label="Period" className="flex rounded-md border p-0.5">
+      {PERIODS.map((d) => (
+        <Link
+          key={d}
+          href={d === PERIODS[0] ? BASE_PATH : `${BASE_PATH}?days=${d}`}
+          aria-current={d === days ? "page" : undefined}
+          className={cn(
+            "inline-flex h-10 items-center rounded px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground sm:h-8",
+            d === days && "bg-muted font-medium text-foreground"
+          )}
+        >
+          Last {d} days
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+async function Workspace({ view, access, days }) {
   let data;
   let stats;
   try {
     [data, stats] = await Promise.all([
-      getForecastWorkspace({ view, access }),
+      getForecastWorkspace({ view, access, days }),
       // Only a footnote: the page still works without it.
       getArticleStats().catch((error) => {
         unstable_rethrow(error);
@@ -72,10 +103,14 @@ async function Workspace({ view, access }) {
     );
   }
 
+  // Warehouses and the admin: expected demand across pharmacies next to each
+  // medicine. Optional; the page works without it.
+  const summary = (view === "warehouse" || view === "admin") && data.run ? await getDemandSummary(data.run.id) : null;
+
   return (
     <>
       <Figures data={data} />
-      <EventWorkspace data={data} />
+      <EventWorkspace data={data} summary={summary?.ok ? summary : null} longerPeriod={days < PERIODS.at(-1) ? `${BASE_PATH}?days=${PERIODS.at(-1)}` : null} />
       <p className="text-xs text-muted-foreground">
         Events from the last {data.periodDays} days of analysed news.{" "}
         {stats && (
