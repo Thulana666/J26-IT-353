@@ -11,14 +11,14 @@ import { OverviewSkeleton } from "@/components/event-intel/overview-skeleton";
 import { Button } from "@/components/ui/button";
 
 export const metadata = {
-  title: "Event Overview | PharmaTwin",
+  title: "Event overview | PharmaTwin",
 };
 
 export default function EventOverviewPage() {
   return (
     <>
       <PageHeader
-        title="Event Overview"
+        title="Event overview"
         description="Which districts are affected, by which event, and which medicines they may need."
         mock={false}
       />

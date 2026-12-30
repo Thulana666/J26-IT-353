@@ -88,7 +88,7 @@ export const dashboardNav = [
     description: "Global event analysis and medicine demand forecasting for Sri Lanka.",
     items: [
       {
-        title: "Overview",
+        title: "Event overview",
         href: "/dashboard/medicine-impact",
         icon: "chart-column-increasing",
         description: "Global event analysis and medicine demand overview for Sri Lanka.",
@@ -100,19 +100,19 @@ export const dashboardNav = [
         description: "Local and global events that may affect medicine demand.",
       },
       {
-        title: "Recent News",
+        title: "News",
         href: "/dashboard/medicine-impact/news",
         icon: "badge-alert",
         description: "Analysed news that may affect Sri Lankan pharmaceutical supply or demand, newest first.",
       },
       {
-        title: "Articles / Sources",
+        title: "Articles and sources",
         href: "/dashboard/medicine-impact/articles",
         icon: "file-text",
         description: "News articles and reports linked to tracked events.",
       },
       {
-        title: "Impact Analysis",
+        title: "Medicine impact",
         href: "/dashboard/medicine-impact/analysis",
         icon: "chart-bar-increasing",
         description: "Medicine categories that current events may affect, and why.",
@@ -124,7 +124,7 @@ export const dashboardNav = [
         description: "Recorded medicine sales compared with the four weeks before.",
       },
       {
-        title: "Forecasts",
+        title: "Event forecasts",
         href: "/dashboard/medicine-impact/forecasts",
         icon: "trending-up",
         description: "Expected medicine demand with and without current events.",

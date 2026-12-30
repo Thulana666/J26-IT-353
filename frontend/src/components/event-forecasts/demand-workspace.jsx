@@ -73,6 +73,10 @@ export function DemandWorkspace({ data, observed }) {
     );
   }
 
+  const home = local ? data.scope.home : null;
+
+  // Map and district first: where events are and what they may need. Then the
+  // forecast quantities, and the full event list last.
   return (
     <div className={cn(styles.heat, "flex flex-col gap-8")}>
       <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
@@ -89,13 +93,7 @@ export function DemandWorkspace({ data, observed }) {
         </section>
 
         <div className="min-w-0 space-y-8">
-          <ActiveFilters
-            district={district}
-            event={event}
-            home={local ? data.scope.home : null}
-            onClearDistrict={() => setDistrict(local ? data.scope.home : null)}
-            onClearEvent={() => setEventKey(null)}
-          />
+          {event && <EventFilter event={event} onClear={() => setEventKey(null)} />}
           {district ? (
             <DistrictPanel
               district={districtOf.get(district)}
@@ -103,6 +101,7 @@ export function DemandWorkspace({ data, observed }) {
               eventKey={eventKey}
               groups={data.groups}
               onShowSeries={showSeries}
+              clear={district !== home ? { label: home ? `Back to ${home}` : "All districts", onClick: () => setDistrict(home) } : null}
             />
           ) : (
             <WatchList
@@ -124,6 +123,8 @@ export function DemandWorkspace({ data, observed }) {
         </div>
       </div>
 
+      <ForecastDetails data={data} observed={observed} seriesKey={seriesKey} onSeries={setSeriesKey} />
+
       <EventList
         events={events}
         view={data.view}
@@ -133,8 +134,6 @@ export function DemandWorkspace({ data, observed }) {
         onSelectDistrict={setDistrict}
         onHoverDistrict={setHovered}
       />
-
-      <ForecastDetails data={data} observed={observed} seriesKey={seriesKey} onSeries={setSeriesKey} />
     </div>
   );
 }
@@ -159,23 +158,17 @@ function MapLegend({ event, local, periodDays }) {
   );
 }
 
-function ActiveFilters({ district, event, home, onClearDistrict, onClearEvent }) {
-  const chips = [
-    district && district !== home && { label: district, clear: onClearDistrict, name: `Show ${home ?? "all districts"}` },
-    event && { label: event.label, clear: onClearEvent, name: "Show all events" },
-  ].filter(Boolean);
-  if (chips.length === 0) return null;
+// The event chosen on the map or in the list. The district is named by its own heading.
+function EventFilter({ event, onClear }) {
   return (
-    <div className="-mb-4 flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted-foreground">Showing</span>
-      {chips.map((chip) => (
-        <span key={chip.label} className="inline-flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 font-medium">
-          {chip.label}
-          <button type="button" onClick={chip.clear} aria-label={chip.name} className={cn("rounded p-1 hover:bg-background/60", focusRing)}>
-            <XIcon aria-hidden="true" className="size-3.5" />
-          </button>
-        </span>
-      ))}
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted-foreground">Only</span>
+      <span className="inline-flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 font-medium">
+        {event.label}
+        <button type="button" onClick={onClear} aria-label="Show all events" className={cn("rounded p-1 hover:bg-background/60", focusRing)}>
+          <XIcon aria-hidden="true" className="size-3.5" />
+        </button>
+      </span>
     </div>
   );
 }
@@ -218,19 +211,27 @@ function WatchList({ title, districts, eventKey, onSelect, onHover }) {
   );
 }
 
-function DistrictPanel({ district, view, eventKey, groups, onShowSeries }) {
+function DistrictPanel({ district, view, eventKey, groups, onShowSeries, clear }) {
   const events = eventKey ? district.events.filter((e) => e.key === eventKey) : district.events;
   const series = groups.filter((g) => district.series.includes(g.key));
   const role = district.home ? "Your district" : !district.inArea ? "Outside your area" : view === "pharmacy" ? "Nearby district" : null;
   return (
     <section aria-labelledby="district-title">
-      <h2 id="district-title" className="flex items-center gap-2 font-semibold">
-        <MapPinIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-        {district.name}
-        {role && <span className="text-sm font-normal text-muted-foreground">{role}</span>}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 id="district-title" className="flex items-center gap-2 font-semibold">
+          <MapPinIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+          {district.name}
+          {role && <span className="text-sm font-normal text-muted-foreground">{role}</span>}
+        </h2>
+        {clear && (
+          <Button variant="ghost" size="sm" onClick={clear.onClick} className="-mr-2 text-muted-foreground">
+            <XIcon aria-hidden="true" />
+            {clear.label}
+          </Button>
+        )}
+      </div>
       {!district.inArea ? (
-        <p className="mt-1 text-sm text-muted-foreground">Events outside your district and its neighbours are not shown here. Event Overview has the whole country.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Events outside your district and its neighbours are not shown here. Event overview has the whole country.</p>
       ) : events.length === 0 ? (
         <p className="mt-1 text-sm text-muted-foreground">No event is reported as affecting this district.</p>
       ) : (

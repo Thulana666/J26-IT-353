@@ -84,7 +84,7 @@ async function Workspace({ view, access }) {
       {view === "admin" && <ForecastSystem system={system} run={data.run} registry={data.registry} />}
       <p className="text-xs text-muted-foreground">
         Events from the last {data.periodDays} days of analysed news. More detail on{" "}
-        <Link href="/dashboard/medicine-impact" className="underline underline-offset-4 hover:text-foreground">Event Overview</Link>.
+        <Link href="/dashboard/medicine-impact" className="underline underline-offset-4 hover:text-foreground">Event overview</Link>.
       </p>
     </>
   );
@@ -109,20 +109,20 @@ function Overview({ data }) {
 
   if (view === "pharmacy") {
     return (
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {forecastCard}
         <StatCard label={`Events in ${scope.home}`} value={summary.homeEvents} hint={`Your district, last ${data.periodDays} days`} icon={MapPinIcon} tone={summary.homeEvents ? "warning" : undefined} />
         <StatCard label="Nearby districts with events" value={`${summary.nearbyWithEvents} of ${scope.nearby.length}`} hint={scope.nearby.join(", ")} icon={TriangleAlertIcon} />
         <StatCard label="Medicines you may need more of" value={summary.medicines} hint="Linked to these events, not measured" icon={PillIcon} />
-        {forecastCard}
       </div>
     );
   }
   return (
-    <div className={view === "admin" ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-4" : "grid gap-3 sm:grid-cols-3"}>
+    <div className={view === "admin" ? "grid grid-cols-2 gap-3 lg:grid-cols-4" : "grid gap-3 sm:grid-cols-3"}>
+      {view === "admin" && forecastCard}
       <StatCard label="Districts with events" value={`${summary.districtsWithEvents} of 25`} hint={`Reported as affected, last ${data.periodDays} days`} icon={MapPinIcon} />
       <StatCard label="Medicines with a possible increase" value={summary.medicines} hint="Linked to these events, not measured" icon={PillIcon} />
       <StatCard label="Events" value={summary.events} hint={`In analysed news, last ${data.periodDays} days`} icon={TriangleAlertIcon} />
-      {view === "admin" && forecastCard}
     </div>
   );
 }

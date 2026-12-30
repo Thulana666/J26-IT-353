@@ -12,10 +12,20 @@ function recorder() {
 
 test("filters are validated; unknown values are dropped", () => {
   const f = parseNewsFilters({ q: "dengue, (colombo)*", category: "public_health", relevance: "none", source: "x; drop", review: "yes", page: "3" });
-  assert.deepEqual(f, { q: "dengue colombo", category: "public_health", relevance: null, source: null, review: "yes", page: 3 });
+  assert.deepEqual(f, { q: "dengue colombo", category: "public_health", relevance: null, source: null, review: "yes", event: null, page: 3 });
   assert.deepEqual(filterParams(f), { q: "dengue colombo", category: "public_health", review: "yes" });
   assert.equal(parseNewsFilters({ page: "-2" }).page, 1);
+  assert.equal(parseNewsFilters({ event: "1; drop" }).event, null);
   assert.equal(sanitizeSearch("a".repeat(300)).length, 100);
+});
+
+test("event filter: only the reports grouped into that event, and kept on page links", () => {
+  const id = "ae951487-a848-4f89-972e-6dda67297964";
+  const f = parseNewsFilters({ event: id });
+  assert.deepEqual(filterParams(f), { event: id });
+  const { builder, calls } = recorder();
+  applyNewsQuery(builder, f);
+  assert.ok(calls.some((c) => c[0] === "eq" && c[1] === "event_id" && c[2] === id));
 });
 
 test("default query: processed, relevant tiers only, decided 'other' excluded, newest publication first", () => {

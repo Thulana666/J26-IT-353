@@ -5,6 +5,7 @@ import { formatNumber } from "@/lib/format";
 import { PROVENANCE_LABELS } from "@/lib/forecasts";
 import { viewFor } from "@/lib/forecast-view";
 import { getNavItem } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
 import { getObserved } from "../forecasts/actions";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -23,6 +24,16 @@ const addDays = (iso, n) => {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
+
+// Rows arrive sorted by pharmacy, then medicine.
+function pharmaciesOf(rows) {
+  const groups = [];
+  for (const row of rows) {
+    if (groups.at(-1)?.pharmacy !== row.pharmacy) groups.push({ pharmacy: row.pharmacy, rows: [] });
+    groups.at(-1).rows.push(row);
+  }
+  return groups;
+}
 
 // Recorded sales, not a forecast: the newest 28 days of the sales the latest
 // forecast was made from, against the 28 days before.
@@ -75,33 +86,41 @@ export default async function DemandPage() {
         {synthetic && <span className="font-medium text-warning">{PROVENANCE_LABELS[data.run.data_provenance]}: generated sales of the SAMPLE pharmacies, not real demand. </span>}
         Units sold {day(middle)} to {day(data.end)}, against {day(data.start)} to {day(addDays(middle, -1))}. These are the newest sales in the system.
       </p>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Medicine</TableHead>
-            {view === "admin" && <TableHead>Pharmacy</TableHead>}
-            <TableHead className="text-right">4 weeks before</TableHead>
-            <TableHead className="text-right">Last 4 weeks</TableHead>
-            <TableHead className="text-right">Change</TableHead>
-            <TableHead className="text-right">Out-of-stock days</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {data.rows.map((row) => (
-            <TableRow key={row.key}>
-              <TableCell>
-                <span className="block font-medium">{row.medicine}</span>
-                <span className="block text-xs text-muted-foreground">{row.category ?? "No category"} · per {row.unit}</span>
-              </TableCell>
-              {view === "admin" && <TableCell className="text-muted-foreground">{row.pharmacy}</TableCell>}
-              <TableCell className="text-right tabular-nums text-muted-foreground">{formatNumber(row.before)}</TableCell>
-              <TableCell className="text-right tabular-nums">{formatNumber(row.last)}</TableCell>
-              <TableCell className="text-right">{row.change === null ? "–" : <ChangeBadge value={row.change} />}</TableCell>
-              <TableCell className="text-right tabular-nums text-muted-foreground">{row.stockoutDays || "–"}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      {/* One table per pharmacy: its name is said once, as the heading. */}
+      <div className="min-w-0 space-y-6">
+        {pharmaciesOf(data.rows).map(({ pharmacy, rows }) => (
+          <section key={pharmacy} aria-label={pharmacy} className="min-w-0">
+            {view === "admin" && <h2 className="mb-1 font-semibold">{pharmacy}</h2>}
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Medicine</TableHead>
+                  <TableHead className="text-right">4 weeks before</TableHead>
+                  <TableHead className="text-right">Last 4 weeks</TableHead>
+                  <TableHead className="text-right">Change</TableHead>
+                  <TableHead className="text-right">Days out of stock</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.key}>
+                    <TableCell className="whitespace-normal">
+                      <span className="block font-medium">{row.medicine}</span>
+                      <span className="block text-xs text-muted-foreground">{row.category ?? "No category"} · per {row.unit}</span>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{formatNumber(row.before)}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{formatNumber(row.last)}</TableCell>
+                    <TableCell className="text-right">{row.change === null ? "–" : <ChangeBadge value={row.change} />}</TableCell>
+                    <TableCell className={cn("text-right tabular-nums", row.stockoutDays ? "text-warning" : "text-muted-foreground")}>
+                      {row.stockoutDays || "–"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </section>
+        ))}
+      </div>
       <p className="text-xs text-muted-foreground">
         Out-of-stock days in the last 4 weeks lower the units sold, so a fall there may be missing stock, not lower demand.
       </p>

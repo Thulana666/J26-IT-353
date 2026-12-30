@@ -145,7 +145,7 @@ export function EventOverview({ data }) {
       <p className="max-w-4xl border-t pt-4 text-xs text-muted-foreground">
         Medicines come from{" "}
         {shown.some((t) => data.impacts.some((i) => t.eventIds.includes(i.eventId))) ? "impacts stored for the event or " : ""}
-        a fixed list by event type that needs a pharmacist&apos;s review (<Link href="/dashboard/medicine-impact/analysis" className={link}>Impact Analysis</Link>).
+        a fixed list by event type that needs a pharmacist&apos;s review (<Link href="/dashboard/medicine-impact/analysis" className={link}>Medicine impact</Link>).
         They are possible needs, not measured ones: <Link href="/dashboard/medicine-impact/forecasts" className={link}>Event forecasts</Link> are experimental and made from demo sales, so no recorded sales confirm a change yet.
         Areas are read automatically from public reports and are not verified; {needsReview} of {plural(total, "report")} still need a human check.
       </p>

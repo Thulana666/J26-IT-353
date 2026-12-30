@@ -95,8 +95,6 @@ export default async function ArticlesPage({ searchParams }) {
                 <TableRow>
                   <TableHead>Article</TableHead>
                   <TableHead>Source</TableHead>
-                  <TableHead>Country</TableHead>
-                  <TableHead>Language</TableHead>
                   <TableHead>Published</TableHead>
                   <TableHead>Analysis</TableHead>
                   <TableHead>Status</TableHead>
@@ -126,14 +124,17 @@ export default async function ArticlesPage({ searchParams }) {
                     </TableCell>
                     <TableCell>
                       <div>{article.source ?? "Unknown source"}</div>
-                      {article.sourceType && (
-                        <div className="text-xs text-muted-foreground">
-                          {SOURCE_TYPE_LABELS[article.sourceType] ?? article.sourceType}
-                        </div>
-                      )}
+                      {/* Type always; country and language only when they are not the usual Sri Lanka / English. */}
+                      <div className="text-xs text-muted-foreground">
+                        {[
+                          article.sourceType && (SOURCE_TYPE_LABELS[article.sourceType] ?? article.sourceType),
+                          article.countryCode && article.countryCode.toUpperCase() !== "LK" && formatCountry(article.countryCode),
+                          article.language && !/^en/i.test(article.language) && formatLanguage(article.language),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
                     </TableCell>
-                    <TableCell>{formatCountry(article.countryCode) ?? "—"}</TableCell>
-                    <TableCell>{formatLanguage(article.language) ?? "—"}</TableCell>
                     <TableCell className="tabular-nums">
                       {article.publishedAt ? formatDate(article.publishedAt) : "—"}
                     </TableCell>
@@ -151,7 +152,8 @@ export default async function ArticlesPage({ searchParams }) {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
-                        <StatusBadge status={article.processingStatus} />
+                        {/* Processed is the normal case: only other states are shown. */}
+                        {article.processingStatus !== "processed" && <StatusBadge status={article.processingStatus} />}
                         {article.needsReview && (
                           <Badge variant="outline" className="border-warning/40 text-warning">
                             Needs review

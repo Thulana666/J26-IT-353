@@ -33,7 +33,7 @@ const CATEGORY_LABELS = {
 const SUMMARY_DOTS = { direct: "bg-destructive", indirect: "bg-info", uncertain: "bg-muted-foreground/60" };
 
 const formatDateTime = (value) =>
-  new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Colombo" });
+  new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Asia/Colombo" });
 
 export default async function RecentNewsPage({ searchParams }) {
   const { profile } = await requireUser();
@@ -68,7 +68,7 @@ export default async function RecentNewsPage({ searchParams }) {
       </PageHeader>
 
       {summary && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <SummaryCard label={NEWS_RELEVANCE_LABELS.direct} value={summary.direct} dot={SUMMARY_DOTS.direct}
             href={`${BASE_PATH}?relevance=direct`} />
           <SummaryCard label={NEWS_RELEVANCE_LABELS.indirect} value={summary.indirect} dot={SUMMARY_DOTS.indirect}
@@ -103,6 +103,16 @@ export default async function RecentNewsPage({ searchParams }) {
           { name: "review", label: "Review", plural: "review states", options: [["yes", "Needs review"], ["no", "No review flag"]] },
         ]}
       />
+
+      {filters.event && (
+        <p className="text-sm">
+          Reports grouped into{" "}
+          <span className="font-medium">{result?.items[0]?.event?.title ?? "one detected event"}</span>.{" "}
+          <Link href={BASE_PATH} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+            Show all news
+          </Link>
+        </p>
+      )}
 
       {loadError ? (
         <Alert variant="destructive">
