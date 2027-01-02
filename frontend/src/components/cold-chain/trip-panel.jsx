@@ -29,7 +29,7 @@ function Stepper({ status }) {
           aria-current={index === current ? "step" : undefined}
           className={cn(
             "rounded-lg border px-3 py-2 text-xs",
-            index < current && "border-emerald-500/30 text-emerald-400",
+            index < current && "border-success/30 text-success",
             index === current && "border-foreground/40 bg-muted font-medium text-foreground",
             index > current && "text-muted-foreground"
           )}
@@ -89,7 +89,14 @@ export function TripPanel({ shipment: s, canManage, options }) {
             ["Sensor", s.device ? `${s.device.deviceCode}${s.device.deviceType === "simulator" ? " (simulator)" : ""}` : "None"],
             ["Allocated", s.trip.allocatedAt ? formatDateTime(s.trip.allocatedAt) : undefined],
             ["Started", s.trip.startedAt ? formatDateTime(s.trip.startedAt) : undefined],
-            ["Delivered by", s.trip.deliveredAt ? (s.driver?.fullName ?? "the assigned driver") : undefined],
+            [
+              "Delivered by",
+              s.trip.deliveredAt
+                ? s.trip.deliveryRecorded === false
+                  ? "Not recorded: marked delivered outside the app, not confirmed in the Driver Portal"
+                  : (s.driver?.fullName ?? "the assigned driver")
+                : undefined,
+            ],
             ["Delivered", s.trip.deliveredAt ? `${formatDateTime(s.trip.deliveredAt)} · after ${formatDuration(s.trip.durationMinutes)}` : undefined],
             [
               "Final readings",

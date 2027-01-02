@@ -21,6 +21,7 @@ router.get("/", async (req, res) => {
     .select("id, purpose, result, scanned_code, location_code, batch_id, storage_location_id, pick_id, message, user_id, created_at, batch:batches(batch_number)")
     .order("created_at", { ascending: false })
     .limit(filters.limit);
+  query = query.eq("warehouse_id", req.user.warehouseId);
   if (filters.batchId) query = query.eq("batch_id", filters.batchId);
   if (filters.result) query = query.eq("result", filters.result);
   const rows = unwrap(await query);

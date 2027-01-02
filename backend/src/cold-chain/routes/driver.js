@@ -1,4 +1,5 @@
-// /api/cold-chain/driver - the Driver Portal (role 'driver' only).
+// /api/cold-chain/driver - the Driver Portal (members of an active warehouse
+// with the Driver role, whose account is linked to one of its drivers).
 //
 // The signed-in account must be an active driver account linked to a driver
 // record (cold_chain_drivers.profile_id). Every query is filtered by that
@@ -26,7 +27,7 @@ const RECENT_DELIVERED = 5;
 async function requireDriver(req, _res, next) {
   if (!req.user?.isActive || req.user.role !== "driver") throw new HttpError(403, "Only drivers can use the Driver Portal");
   const driver = unwrap(
-    await supabase.from("cold_chain_drivers").select("id, full_name, phone, status").eq("profile_id", req.user.id).maybeSingle()
+    await supabase.from("cold_chain_drivers").select("id, full_name, phone, status").eq("profile_id", req.user.id).eq("organization_id", req.user.deliveryOrgId).maybeSingle()
   );
   if (!driver) throw new HttpError(403, "Your account is not linked to a driver yet. Ask the warehouse to link it.");
   req.driver = driver;

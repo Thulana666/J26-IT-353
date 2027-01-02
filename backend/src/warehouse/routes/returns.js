@@ -31,7 +31,12 @@ router.get("/", async (req, res) => {
   });
   const statuses = status ? status.split(",").filter(Boolean) : [];
   if (statuses.some((s) => !STATUSES.includes(s))) throw new HttpError(400, `status must be ${STATUSES.join(", ")}`);
-  let query = supabase.from("return_requests").select(RETURN_SELECT).order("requested_at", { ascending: false }).limit(limit);
+  let query = supabase
+    .from("return_requests")
+    .select(RETURN_SELECT)
+    .eq("warehouse_id", req.user.warehouseId)
+    .order("requested_at", { ascending: false })
+    .limit(limit);
   if (statuses.length) query = query.in("status", statuses);
   const rows = unwrap(await query);
   const names = await namesOf(rows);

@@ -1,17 +1,10 @@
+import { ActivityIcon, BadgeAlertIcon, CalendarDaysIcon, ChartBarIncreasingIcon, CircleCheckIcon, RefreshCwIcon, TrendingUpIcon, WarehouseIcon } from "lucide-react";
 import Link from "next/link";
 import { pharmacyApi } from "@/lib/pharmacy/api";
 import { safe } from "@/lib/pharmacy/page-data";
 import { formatDate, formatDateTime, formatMoney, formatNum, formatPct, formatQty } from "@/lib/pharmacy/format";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { ActivityIcon } from "@/components/icons/activity";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
-import { CalendarDaysIcon } from "@/components/icons/calendar-days";
-import { ChartBarIncreasingIcon } from "@/components/icons/chart-bar-increasing";
-import { CircleCheckIcon } from "@/components/icons/circle-check";
-import { RefreshCWIcon } from "@/components/icons/refresh-cw";
-import { TrendingUpIcon } from "@/components/icons/trending-up";
-import { WarehouseIcon } from "@/components/icons/warehouse";
 import { SyntheticBadge, ToneBadge } from "@/components/pharmacy/badges";
 import { EstimateErrorChart, StockTrendChart, WeeklySalesChart } from "@/components/pharmacy/charts";
 import { DataNote, EmptyState, LoadError, statGrid } from "@/components/pharmacy/ui";
@@ -78,7 +71,7 @@ function ResearchBody({ m }) {
           hint={`units now · ${formatMoney(m.expiry.nearExpiry.value + m.expiry.critical.value + m.expiry.expired.value)} at cost`}
           icon={CalendarDaysIcon}
         />
-        <StatCard label="Inventory turnover" value={m.turnover.annualisedTurnover ?? "—"} hint={`per year · ${m.turnover.daysOfInventory ?? "—"} days of inventory`} icon={RefreshCWIcon} />
+        <StatCard label="Inventory turnover" value={m.turnover.annualisedTurnover ?? "—"} hint={`per year · ${m.turnover.daysOfInventory ?? "—"} days of inventory`} icon={RefreshCwIcon} />
         <StatCard
           label="Recommendation acceptance"
           value={formatPct(m.acceptance.acceptanceRate, 0)}

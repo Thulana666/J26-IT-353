@@ -1,84 +1,66 @@
-// Authentication and role-based access for warehouse routes. The Next.js
-// server forwards the signed-in user's Supabase access token as
-// "Authorization: Bearer <jwt>"; it is verified here and the user's profile
-// (role, status) is loaded. Database access uses the service-role client, so
-// every permission check happens in these middlewares.
+// Authentication and access for the warehouse API (Component 4) and the shared
+// medicine catalogue. The user's access comes from their organization
+// membership (platform/identity.js); profiles.role is no longer read.
 //
-// Roles (profiles.role, active accounts only; shared with Components 2 and 4):
-//   admin            everything, including configuration and staff access
-//   warehouse_staff  warehouse operations: receiving, moving, picking, dispatch,
-//                    discrepancy reports and returns from pharmacies
-//   pharmacy_staff   read-only medicine catalogue; no warehouse operations
-//   user             no warehouse access
+//   warehouse staff    members of an active warehouse organization: receiving,
+//                      moving, picking, dispatch, discrepancies and returns, in
+//                      their own warehouse only (see scope.js)
+//   warehouse manager  also storage configuration, batch status, label
+//                      deactivation, stock corrections, the warehouse's settings
+//   catalogue          any member of an active organization, and platform
+//                      admins, may read the medicine catalogue; warehouse
+//                      managers and the Main Admin may edit it
+//   Main Admin         the legacy account list (staff.js)
 
-const supabase = require("../config/supabase");
-const { HttpError, unwrap } = require("./errors");
-
-const WAREHOUSE_ROLES = ["admin", "warehouse_staff"];
-const STAFF_ROLES = ["admin", "warehouse_staff", "pharmacy_staff"];
-
-function toUser(profile) {
-  const isActive = profile.status === "active";
-  return {
-    id: profile.id,
-    email: profile.email,
-    fullName: profile.full_name,
-    role: profile.role,
-    isActive,
-    isAdmin: isActive && profile.role === "admin",
-    isWarehouseStaff: isActive && WAREHOUSE_ROLES.includes(profile.role),
-    isStaff: isActive && STAFF_ROLES.includes(profile.role),
-  };
-}
+const { HttpError } = require("./errors");
+const { loadUser } = require("../platform/identity");
 
 async function authenticate(req, _res, next) {
-  const match = /^Bearer\s+(\S+)$/i.exec(req.get("authorization") ?? "");
-  if (!match) throw new HttpError(401, "Missing access token");
-
-  // getClaims() throws, rather than returning an error, for malformed tokens.
-  const { data, error } = await supabase.auth.getClaims(match[1]).catch((thrown) => ({ error: thrown }));
-  const userId = data?.claims?.sub;
-  if (error || !userId) throw new HttpError(401, "Session is invalid or has expired");
-
-  const profile = unwrap(
-    await supabase.from("profiles").select("id, email, full_name, role, status").eq("id", userId).maybeSingle()
-  );
-  if (!profile) throw new HttpError(403, "No profile exists for this user");
-
-  req.user = toUser(profile);
-  // Forwarded as-is when the warehouse hands work to another component's API.
-  req.accessToken = match[1];
+  await loadUser(req);
   next();
 }
 
-function inactive(user) {
-  return new HttpError(403, user?.isActive === false ? "Your account is inactive" : "Your role does not allow this");
+function refuse(user, message = "Your role does not allow this") {
+  return new HttpError(403, user && !user.isActive ? user.stateMessage ?? "Your account is inactive" : message);
 }
 
-// Warehouse operations: admins and warehouse staff.
+// Warehouse operations: members of the warehouse organization.
 function requireWarehouseStaff(req, _res, next) {
-  if (!req.user?.isWarehouseStaff) throw inactive(req.user);
+  if (!req.user?.isWarehouseStaff) throw refuse(req.user);
   next();
 }
 
-// Read-only shared data (medicine catalogue): any active staff role.
+// Read-only shared data (medicine catalogue): any account that may use the app.
 function requireStaff(req, _res, next) {
-  if (!req.user?.isStaff) throw inactive(req.user);
+  if (!req.user?.isActive) throw refuse(req.user);
   next();
 }
 
-// Configuration, stock corrections, batch status, staff access: admins.
-function requireAdmin(req, _res, next) {
-  if (!req.user?.isAdmin) throw new HttpError(403, "Only admins can do this");
+// Configuration, stock corrections, batch status: the warehouse's managers.
+function requireWarehouseManager(req, _res, next) {
+  if (!(req.user?.isWarehouseStaff && req.user.isManager)) throw refuse(req.user, "Only a warehouse manager can do this");
+  next();
+}
+
+// Shared catalogue changes: warehouse managers and the Main Admin.
+function requireCatalogueEditor(req, _res, next) {
+  const { user } = req;
+  if (!((user?.isWarehouseStaff && user.isManager) || user?.isMainAdmin)) {
+    throw refuse(user, "Only a warehouse manager or the Main Admin can change the catalogue");
+  }
+  next();
+}
+
+function requireMainAdmin(req, _res, next) {
+  if (!req.user?.isMainAdmin) throw refuse(req.user, "Only the Main Admin can do this");
   next();
 }
 
 module.exports = {
-  WAREHOUSE_ROLES,
-  STAFF_ROLES,
-  toUser,
   authenticate,
   requireWarehouseStaff,
   requireStaff,
-  requireAdmin,
+  requireWarehouseManager,
+  requireCatalogueEditor,
+  requireMainAdmin,
 };

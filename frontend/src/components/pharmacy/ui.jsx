@@ -1,6 +1,5 @@
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { BadgeAlertIcon } from "@/components/icons/badge-alert";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { EmptyState, ErrorState } from "@/components/app/states";
+import { TONE_NOTE } from "@/components/status-tone";
 import { packagingLabel, productLabel } from "@/lib/pharmacy/format";
 import { cn } from "@/lib/utils";
 
@@ -24,30 +23,18 @@ export function RefTag({ children, className }) {
 
 // Shown when a pharmacy page cannot load its data from the backend.
 export function LoadError({ title = "Pharmacy data could not be loaded", message }) {
-  return (
-    <Alert variant="destructive">
-      <AnimatedIcon icon={BadgeAlertIcon} className="row-span-2 translate-y-0.5" />
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{message}</AlertDescription>
-    </Alert>
-  );
+  return <ErrorState title={title} message={message} />;
 }
 
-export function EmptyState({ title, children, className }) {
-  return (
-    <div className={cn("rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground", className)}>
-      <p className="font-medium text-foreground">{title}</p>
-      {children && <div className="mt-1">{children}</div>}
-    </div>
-  );
-}
+// Shared empty state (also used by the cold-chain pages).
+export { EmptyState };
 
 // Explains that figures include synthetic seeded data (never real findings).
 export function DataNote({ children, tone = "violet" }) {
   const tones = {
-    violet: "border-violet-200 bg-violet-50 text-violet-900",
-    amber: "border-amber-200 bg-amber-50 text-amber-900",
-    blue: "border-sky-200 bg-sky-50 text-sky-900",
+    violet: TONE_NOTE.neutral,
+    amber: TONE_NOTE.warning,
+    blue: TONE_NOTE.info,
   };
   return <div className={cn("rounded-lg border px-3 py-2 text-sm", tones[tone])}>{children}</div>;
 }

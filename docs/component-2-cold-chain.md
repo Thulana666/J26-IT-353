@@ -88,7 +88,44 @@ outside the limits, alerts, highest predicted risk).
 - Default limits come from the strictest `medicines.storage_condition` of
   the items (prototype defaults; set them from the product labels).
 
-## Device API (ESP32)
+## Device upload (ESP32)
+
+### Straight to Supabase (recommended)
+
+The ESP32 calls a database function in the app's own Supabase project, so it
+uploads from anywhere with internet, without the backend being reachable:
+
+```
+POST https://<project-ref>.supabase.co/rest/v1/rpc/cold_chain_ingest_readings
+apikey: <publishable key>            (never the secret / service_role key)
+Content-Type: application/json
+
+{ "p_device_code": "ESP32-C3", "p_device_key": "ccd_...",
+  "p_readings": [ { "device_id": "ESP32-C3", "recorded_at": "2026-12-03T10:00:00Z",
+                    "temperature": 5.2, "humidity": 58.5, "lat": 6.9271, "lng": 79.8612,
+                    "speed_kmh": 35.5 }, ... ] }          (1-300 readings)
+```
+
+- The function checks the device's own key (SHA-256 hash, as below). The
+  publishable key alone cannot write: `cold_chain_readings` has no insert
+  policy for it.
+- **Trip association without a trip id:** each reading is filed under the trip
+  that used this device at its `recorded_at` (trip start -> delivery). A
+  buffered reading that arrives late still reaches its trip; a reading taken
+  between trips or after a delivery is rejected, never filed under a finished
+  trip.
+- Same rules as the backend API: `recorded_at` ISO 8601 with a time zone or
+  Unix seconds, refused before 2020 or more than 2 min in the future; numbers
+  or `null`; `lat`/`lng` together, `0, 0` refused; at least one value. Also
+  accepted: `temperature_c`, `humidity_pct`, `latitude`, `longitude`. Each
+  reading is accepted or rejected on its own; a resend is a duplicate.
+- Response `200 { accepted, duplicates: [recorded_at], rejected: [{ index, error }], shipments }`;
+  `403` wrong key or deactivated device, `400` no readings / more than 300.
+- The backend picks the new readings up every `COLD_CHAIN_INGEST_INTERVAL_SECONDS`
+  (default 60): quality flags, observed alerts and the risk prediction, as for
+  the API below (`processed_at` is null until then).
+
+### Through the backend API
 
 ```
 POST /api/cold-chain/readings
@@ -126,8 +163,9 @@ Batch (readings buffered while offline), up to 300:
 | `POST /shipments` | logistics | create (ready for dispatch) `{ shipmentId, expectedDeliveryAt?, isTest?, limits… }`; 409 "already monitored" if it exists (the warehouse handoff relies on this) |
 | `POST /shipments/:id/allocate` | logistics | `{ driverId, truckId, deviceId? }` |
 | `POST /shipments/:id/start` | logistics | start the trip |
-| `POST /shipments/:id/deliver` | logistics | `{ notes? }` mark delivered (on the driver's behalf) |
-| `GET /shipments/:id`, `/readings`, `/alerts`, `/risk` | staff | detail, readings, alerts, newest prediction |
+| `POST /driver/deliveries/:id/deliver` | the assigned driver | `{ notes? }` confirm delivery (staff cannot) |
+| `GET /shipments/:id`, `/readings`, `/alerts`, `/risk` | staff | detail, readings (`?from=&to=&limit=` up to 5000, by sensor time), alerts, newest prediction |
+| `GET /shipments/:id/report` | staff | trip history: duration, min/avg/max temperature and humidity, readings outside the limits, missing values, gaps, GPS distance, speed, and the GPS route |
 | `PATCH /shipments/:id` | logistics | limits, expected delivery, interval, device |
 | `GET/POST /drivers`, `PATCH /drivers/:id`, `PATCH /drivers/:id/status { active }` | logistics | drivers |
 | `GET/POST /trucks`, `PATCH /trucks/:id`, `PATCH /trucks/:id/status { active }` | logistics | trucks |
@@ -223,8 +261,10 @@ From `backend/`, with the backend running:
 
 1. Apply the cold-chain migrations in order (after the pharmacy and
    warehouse ones; `20261019000000_cold_chain_trained_risk.sql` before using
-   trained models), then `notify pgrst, 'reload schema';`.
-2. Backend env (optional): `COLD_CHAIN_RISK_INTERVAL_MINUTES` (default 5),
+   trained models; `20261204000000_cold_chain_direct_ingest.sql` before ESP32s
+   upload straight to Supabase), then `notify pgrst, 'reload schema';`.
+2. Backend env (optional): `COLD_CHAIN_INGEST_INTERVAL_SECONDS` (default 60),
+   `COLD_CHAIN_RISK_INTERVAL_MINUTES` (default 5),
    `COLD_CHAIN_RISK_MODEL` (`prototype` default, or `trained`), `AI_SERVICE_URL`.
    The AI service needs `requirements-training.txt` installed to serve trained
    models.

@@ -16,15 +16,15 @@ import {
   YAxis,
 } from "recharts";
 
-// Charts for the pharmacy pages. Palette: the validated categorical order
-// (blue, orange; checked with the dataviz validator).
+// Charts for the pharmacy pages. Palette: the theme's categorical chart
+// tokens (blue, amber, teal), so marks follow light and dark mode.
 // Thin marks, recessive hairline grid, one y-axis per chart, legends for
 // two or more series, tooltips on hover; every chart has a table elsewhere
 // on its page.
-const SERIES = ["#2a78d6", "#eb6834", "#1baf7a"];
-const MUTED = "#8a8985";
-const GRID = "#ebeae6";
-const AXIS = { fontSize: 11, fill: "#6b6a66" };
+const SERIES = ["var(--chart-2)", "var(--chart-3)", "var(--chart-1)"];
+const MUTED = "var(--chart-axis)";
+const GRID = "var(--chart-grid)";
+const AXIS = { fontSize: 11, fill: "var(--chart-axis)" };
 
 const shortDate = (iso) => {
   const d = new Date(`${iso}T00:00:00`);
@@ -34,9 +34,9 @@ const num = (v, digits = 1) =>
   v === null || v === undefined ? "—" : new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(v);
 
 const tooltipStyle = {
-  contentStyle: { borderRadius: 8, border: "1px solid #e5e4df", fontSize: 12, boxShadow: "0 4px 12px rgba(0,0,0,.06)" },
-  labelStyle: { color: "#0b0b0b", fontWeight: 500 },
-  cursor: { stroke: "#c9c8c2", strokeWidth: 1 },
+  contentStyle: { borderRadius: 8, border: "1px solid var(--border)", background: "var(--popover)", color: "var(--popover-foreground)", fontSize: 12, boxShadow: "0 2px 8px rgb(0 0 0 / 0.08)" },
+  labelStyle: { color: "var(--popover-foreground)", fontWeight: 500 },
+  cursor: { stroke: "var(--border)", strokeWidth: 1 },
 };
 
 function Frame({ height = 240, label, children }) {
@@ -142,7 +142,7 @@ export function StockLevelChart({ history, reorderPoint, unitLabel = "units" }) 
           <ReferenceLine
             y={reorderPoint}
             stroke={MUTED}
-            label={{ value: `Reorder point ${num(reorderPoint, 0)}`, position: "insideTopRight", fontSize: 11, fill: "#6b6a66" }}
+            label={{ value: `Reorder point ${num(reorderPoint, 0)}`, position: "insideTopRight", fontSize: 11, fill: "var(--chart-axis)" }}
           />
         )}
       </LineChart>
@@ -177,8 +177,8 @@ export function WeeklySalesChart({ data }) {
         <YAxis tick={AXIS} tickLine={false} axisLine={false} width={48} />
         <Tooltip {...tooltipStyle} cursor={{ fill: "rgba(0,0,0,0.04)" }} labelFormatter={(w) => `Week of ${shortDate(w)}`} formatter={(v, n) => [`${num(v, 0)} units`, n]} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
-        <Bar dataKey="pos" name="POS sales" stackId="s" fill={SERIES[0]} barSize={18} stroke="#ffffff" strokeWidth={2} />
-        <Bar dataKey="synthetic" name="Synthetic seed" stackId="s" fill={SERIES[1]} barSize={18} radius={[4, 4, 0, 0]} stroke="#ffffff" strokeWidth={2} />
+        <Bar dataKey="pos" name="POS sales" stackId="s" fill={SERIES[0]} barSize={18} stroke="var(--card)" strokeWidth={2} />
+        <Bar dataKey="synthetic" name="Synthetic seed" stackId="s" fill={SERIES[1]} barSize={18} radius={[4, 4, 0, 0]} stroke="var(--card)" strokeWidth={2} />
       </BarChart>
     </Frame>
   );

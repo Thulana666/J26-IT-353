@@ -27,7 +27,8 @@ router.get("/", async (req, res) => {
     .order("id");
   if (filters.batchId) query = query.eq("batch_id", filters.batchId);
   if (filters.movementType) query = query.eq("movement_type", filters.movementType);
-  if (filters.warehouseId) query = query.eq("warehouse_id", filters.warehouseId);
+  const warehouseId = store.warehouseFilter(filters.warehouseId);
+  if (warehouseId) query = query.eq("warehouse_id", warehouseId);
 
   const from = (filters.page - 1) * filters.pageSize;
   const { data, error, count } = await query.range(from, from + filters.pageSize - 1);
@@ -43,11 +44,11 @@ router.get("/", async (req, res) => {
 });
 
 // POST /api/warehouse/movements - receive, transfer, dispatch (FEFO-checked),
-// adjustment or disposal (admins).
+// adjustment or disposal (managers).
 router.post("/", async (req, res) => {
   const input = validateMovementInput(req.body);
-  if (ADMIN_ONLY_MOVEMENTS.includes(input.movementType) && !req.user.isAdmin) {
-    throw new HttpError(403, `Only admins can record a ${input.movementType}`);
+  if (ADMIN_ONLY_MOVEMENTS.includes(input.movementType) && !req.user.isManager) {
+    throw new HttpError(403, `Only a warehouse manager can record a ${input.movementType}`);
   }
   const movement = await recordMovement(input, { user: req.user, today: todayISO() });
   res.status(201).json({ movement });

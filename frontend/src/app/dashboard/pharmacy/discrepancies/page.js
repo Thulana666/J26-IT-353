@@ -74,7 +74,7 @@ export default async function DiscrepanciesPage({ searchParams }) {
                         </TableCell>
                         <TableCell className="max-w-72 text-xs whitespace-normal">
                           {d.notes}
-                          {d.resolutionNotes && <div className="mt-1 text-emerald-700">Warehouse: {d.resolutionNotes}</div>}
+                          {d.resolutionNotes && <div className="mt-1 text-success">Warehouse: {d.resolutionNotes}</div>}
                         </TableCell>
                         <TableCell className="pr-4">
                           <StatusBadge map={DISCREPANCY_STATUS} value={d.status} />

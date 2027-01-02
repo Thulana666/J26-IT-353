@@ -1,6 +1,10 @@
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { AlertsBell } from "@/components/app/alerts-bell";
+import { AlertsMenuPlaceholder } from "@/components/app/alerts-menu";
+import { TestModeBanner } from "@/components/admin/test-mode-banner";
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
 import { SiteHeader } from "@/components/dashboard/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -11,7 +15,7 @@ export const metadata = {
 };
 
 export default async function DashboardLayout({ children }) {
-  const { user, profile } = await requireUser();
+  const { user, profile, access } = await requireUser();
   // Drivers use the Driver Portal (Component 2), not the staff dashboard.
   if (profile?.role === "driver") redirect("/driver/dashboard");
   // Remember whether the sidebar was collapsed (cookie set by SidebarProvider).
@@ -22,8 +26,18 @@ export default async function DashboardLayout({ children }) {
       <SidebarProvider defaultOpen={sidebarOpen}>
         <AppSidebar role={profile?.status === "active" ? profile.role : null} />
         <SidebarInset>
-          <SiteHeader profile={profile} email={user.email} />
-          <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">{children}</div>
+          <SiteHeader
+            profile={profile}
+            access={access}
+            email={user.email}
+            alerts={
+              <Suspense fallback={<AlertsMenuPlaceholder />}>
+                <AlertsBell role={profile?.status === "active" ? profile.role : null} />
+              </Suspense>
+            }
+          />
+          {access?.platformRole && access.organization?.isTest && <TestModeBanner organization={access.organization} />}
+          <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-6 p-4 sm:p-6">{children}</div>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>

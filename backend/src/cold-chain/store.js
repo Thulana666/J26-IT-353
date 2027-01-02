@@ -20,7 +20,7 @@ const TRUCK_SELECT =
 const MONITOR_SELECT =
   "shipment_id, pharmacy_id, device_id, storage_condition, temp_min_c, temp_max_c, humidity_min_pct, humidity_max_pct, " +
   "expected_delivery_at, reading_interval_seconds, is_test, monitoring_status, started_at, ended_at, created_at, updated_at, " +
-  "trip_status, allocated_at, trip_started_at, delivered_at, delivery_notes, final_reading_at, final_temperature_c, " +
+  "trip_status, allocated_at, trip_started_at, delivered_at, delivered_by, delivery_notes, final_reading_at, final_temperature_c, " +
   "final_humidity_pct, final_latitude, final_longitude, " +
   "driver:cold_chain_drivers(id, full_name, phone, status), " +
   "truck:cold_chain_trucks(id, registration_number, truck_type, is_refrigerated, min_temp_c, max_temp_c, status), " +

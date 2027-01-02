@@ -5,9 +5,11 @@
 //
 //   query = { table, op: "select" | "insert" | "upsert" | "update", columns,
 //             payload, options, filters: [[method, ...args]], single }
+// supabase.rpc(fn, args) is answered the same way, as
+//   { table: "rpc:<fn>", op: "rpc", args, single: true }
 
-function fakeQuery(table, respond, log) {
-  const query = { table, op: "select", columns: undefined, payload: undefined, options: undefined, filters: [], single: false };
+function fakeQuery(table, respond, log, init = {}) {
+  const query = { table, op: "select", columns: undefined, payload: undefined, options: undefined, filters: [], single: false, ...init };
   const builder = {
     select(columns) {
       if (query.op === "select") query.columns = columns;
@@ -41,7 +43,7 @@ function fakeQuery(table, respond, log) {
         .then(resolve, reject);
     },
   };
-  for (const method of ["eq", "neq", "lt", "lte", "gt", "gte", "in", "is", "order", "limit", "range"]) {
+  for (const method of ["eq", "neq", "lt", "lte", "gt", "gte", "in", "is", "or", "order", "limit", "range"]) {
     builder[method] = (...args) => {
       query.filters.push([method, ...args]);
       return builder;
@@ -55,10 +57,11 @@ function filterValue(query, method, column) {
   return query.filters.find(([m, c]) => m === method && c === column)?.[2];
 }
 
-// Replaces supabase.from on the shared client; returns the query log.
+// Replaces supabase.from and supabase.rpc on the shared client; returns the query log.
 function installFakeSupabase(supabase, respond) {
   const log = [];
   supabase.from = (table) => fakeQuery(table, (query) => respond(query), log);
+  supabase.rpc = (fn, args) => fakeQuery(`rpc:${fn}`, (query) => respond(query), log, { op: "rpc", args, single: true });
   return log;
 }
 

@@ -9,6 +9,7 @@ import { BarcodeInput } from "@/components/pharmacy/barcode-input";
 import { DiscrepancyForm } from "@/components/pharmacy/discrepancy-form";
 import { StatusBadge, ToneBadge } from "@/components/pharmacy/badges";
 import { ActionForm, FormMessage, TextField } from "@/components/pharmacy/forms";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -77,11 +78,17 @@ export function ShipmentReceipt({ shipment, discrepancies }) {
     });
   }
 
-  function confirm(acceptPartial) {
+  const [askConfirm, confirmDialog] = useConfirm();
+
+  async function confirm(acceptPartial) {
     const question = acceptPartial
       ? `Accept the ${shipment.items.length - disputedItems.length} undisputed item(s) into stock? The ${disputedItems.length} disputed item(s) stay out of stock until the warehouse resolves them.`
       : `Confirm that all ${shipment.items.length} item(s) were physically checked and match the order and shipment details?`;
-    if (!window.confirm(question)) return;
+    const ok = await askConfirm(question, {
+      title: acceptPartial ? "Accept undisputed items?" : "Confirm receipt?",
+      confirmLabel: acceptPartial ? "Accept undisputed items" : "Confirm receipt",
+    });
+    if (!ok) return;
     setResult(null);
     startSaving(async () => {
       const response = await receiveShipmentAction(shipment.id, { acceptPartial, notes: notes || undefined });
@@ -92,8 +99,9 @@ export function ShipmentReceipt({ shipment, discrepancies }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {confirmDialog}
       {inTransit && (
-        <div className="flex gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+        <div className="flex gap-3 rounded-lg border border-info/25 bg-info/8 px-4 py-3 text-sm text-foreground">
           <ClipboardCheck size={18} className="mt-0.5 shrink-0" />
           <div>
             <p className="font-medium">Physical inspection</p>
@@ -151,7 +159,7 @@ export function ShipmentReceipt({ shipment, discrepancies }) {
                         <div key={d.id} className="mt-1 text-xs">
                           <span className="font-mono">{d.reportNumber}</span> {DISCREPANCY_TYPES[d.type]}{" "}
                           <StatusBadge map={DISCREPANCY_STATUS} value={d.status} />
-                          {d.heldUnits > 0 && <span className="text-amber-800"> · {d.heldUnits} unit(s) held</span>}
+                          {d.heldUnits > 0 && <span className="text-warning"> · {d.heldUnits} unit(s) held</span>}
                         </div>
                       ))}
                     </TableCell>
@@ -176,7 +184,7 @@ export function ShipmentReceipt({ shipment, discrepancies }) {
               <Input id="receipt-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. cartons sealed, cold box intact" />
             </div>
             {disputedItems.length > 0 || discrepancies.length > 0 ? (
-              <p className="text-sm text-amber-900">
+              <p className="text-sm text-foreground">
                 This shipment has {discrepancies.length} discrepancy report(s), so it cannot be confirmed as fully correct. Accepting verified items adds
                 only the {shipment.items.length - disputedItems.length} undisputed item(s); disputed items stay out of stock.
               </p>
@@ -218,7 +226,7 @@ export function ShipmentReceipt({ shipment, discrepancies }) {
               <p
                 role="status"
                 className={`rounded-lg border px-3 py-2 text-sm ${
-                  { red: "border-red-200 bg-red-50 text-red-700", amber: "border-amber-200 bg-amber-50 text-amber-900", blue: "border-sky-200 bg-sky-50 text-sky-900" }[lookupMessage.tone]
+                  { red: "border-destructive/25 bg-destructive/8 text-destructive", amber: "border-warning/25 bg-warning/8 text-foreground", blue: "border-info/25 bg-info/8 text-foreground" }[lookupMessage.tone]
                 }`}
               >
                 {lookupMessage.text}
@@ -271,7 +279,7 @@ function HeldItems({ shipment, discrepancies }) {
   const held = shipment.items.filter((i) => i.verificationStatus === "discrepancy" && i.quantityAccepted === null);
   if (held.length === 0) return null;
   return (
-    <Card className="border-amber-200">
+    <Card className="border-warning/25">
       <CardHeader>
         <CardTitle>Held items</CardTitle>
         <CardDescription>
@@ -295,13 +303,13 @@ function HeldItems({ shipment, discrepancies }) {
                     <li key={d.id}>
                       <span className="font-mono">{d.reportNumber}</span> {DISCREPANCY_TYPES[d.type]} · expected {d.expectedQuantity}, observed {d.actualQuantity ?? "—"}{" "}
                       <StatusBadge map={DISCREPANCY_STATUS} value={d.status} />
-                      {d.resolutionNotes && <span className="text-emerald-700"> · {d.resolutionNotes}</span>}
+                      {d.resolutionNotes && <span className="text-success"> · {d.resolutionNotes}</span>}
                     </li>
                   ))}
                 </ul>
               </div>
               {open.length > 0 ? (
-                <p className="text-sm text-amber-900">
+                <p className="text-sm text-foreground">
                   Waiting for the warehouse to resolve {open.map((d) => d.reportNumber).join(", ")}. The item stays out of stock until then.
                 </p>
               ) : (

@@ -54,7 +54,8 @@ export default async function ProductDetailPage({ params, searchParams }) {
 
   const { product, totals, settings, recommendation: rec } = data;
   const units = unitLabel(product);
-  const isAdmin = context?.user?.isAdmin;
+  // Stock corrections are for the pharmacy's managers.
+  const isAdmin = context?.user?.isManager;
   return (
     <>
       <PharmacyRealtime tables={["pharmacy_inventory"]} />
@@ -276,7 +277,7 @@ export default async function ProductDetailPage({ params, searchParams }) {
                     </TableCell>
                     <TableCell className="max-w-72 text-xs whitespace-normal">
                       {d.notes}
-                      {d.resolutionNotes && <div className="text-emerald-700">Warehouse: {d.resolutionNotes}</div>}
+                      {d.resolutionNotes && <div className="text-success">Warehouse: {d.resolutionNotes}</div>}
                     </TableCell>
                     <TableCell className="pr-4">
                       <StatusBadge map={DISCREPANCY_STATUS} value={d.status} />
@@ -348,7 +349,7 @@ function ShipmentContext({ data, product, itemId, code }) {
   const [stateLabel, stateTone] = item ? itemState(item) : ["Not part of this shipment", "red"];
   const back = `/dashboard/pharmacy/receiving/${shipment.id}`;
   return (
-    <Card className="border-amber-300">
+    <Card className="border-warning/40">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           Discrepancy for shipment {shipment.shipmentNumber}
@@ -404,7 +405,7 @@ function ShipmentContext({ data, product, itemId, code }) {
         </div>
         <div>
           {shipment.status !== "in_transit" && item?.verificationStatus === "matched" && (
-            <p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <p className="mb-2 rounded-lg border border-warning/25 bg-warning/8 px-3 py-2 text-xs text-foreground">
               This item is already in stock. Recording a missing, damaged or incorrect quantity holds those units out of available stock
               until the warehouse resolves the report; you then release them or write them off.
             </p>

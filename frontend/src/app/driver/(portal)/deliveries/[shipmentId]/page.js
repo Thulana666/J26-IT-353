@@ -72,8 +72,8 @@ export default async function DriverDeliveryPage({ params }) {
       </div>
 
       {d.status === "delivered" && (
-        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4">
-          <p className="font-semibold text-emerald-400">Delivery completed successfully.</p>
+        <div role="status" className="rounded-xl border border-success/40 bg-success/10 p-4">
+          <p className="font-semibold text-success">Delivery completed successfully.</p>
           <p className="text-sm text-muted-foreground">Delivered {formatDateTime(d.deliveredAt)}</p>
         </div>
       )}

@@ -30,10 +30,12 @@ Component 4 (pharmacy) ◄──► shared tables: purchase_orders, shipments, s
 | `supabase/migrations/20261008000001_grant_profiles_to_service_role.sql` | backend read access to `profiles` |
 | `supabase/migrations/20261018000000_warehouse_order_fulfilment.sql` | order fulfilment, reservations, integration outbox, scan history, stricter RLS |
 | `supabase/migrations/20261018000001_staff_warehouse_assignment.sql` | `profiles.warehouse_id` (warehouse of warehouse staff / admins) |
+| `supabase/migrations/20261225000000_warehouse_physical_dimensions.sql` | carton profiles, shelf presets, carton and shelf measurements, physical check in `record_inventory_movement()` |
 | `supabase/seed/sample_warehouse.sql` | SAMPLE warehouse, stock and movements (optional) |
+| `supabase/seed/sample_warehouse_dimensions.sql` | demo measurements for the SAMPLE warehouse (optional; fills only what is not measured) |
 | `backend/src/warehouse/` | API `routes/`; rules `fefo.js`, `expiry.js`, `qr.js`, `movements.js`, `fulfilment.js`; `integrations/` (outbox, cold-chain adapter); `auth.js` (roles) |
 | `backend/test/warehouse/` | unit, HTTP access, PGlite database and embedded-PostgreSQL concurrency tests |
-| `ai-service/warehouse/` | spatial allocation (`spatial.py` logic, `schemas.py`, `router.py` API) |
+| `ai-service/warehouse/` | spatial allocation (`spatial.py` constraints and scoring, `packing.py` carton fit, `schemas.py`, `router.py` API) |
 | `frontend/src/app/dashboard/warehouse/` | pages and server actions |
 | `frontend/src/components/warehouse/`, `frontend/src/lib/warehouse/` | UI components (CSS Modules), API client |
 
@@ -71,6 +73,9 @@ Component 3 tables:
   condition, temperature range, `is_secure`) → `warehouse_racks`
   (`distance_to_dispatch_m`) → `storage_locations` (level, `capacity_units`, `accessibility`).
 - `warehouse_stock` – packs of a batch at a location.
+- `carton_dimension_profiles`, `shelf_dimension_presets` – reusable sizes used to fill in
+  forms. `medicines` and `storage_locations` store their own values plus a reference to
+  the profile or preset, so editing a profile or preset changes nothing that uses it.
 - `batch_qr_codes` – one active code per batch; old codes are deactivated, not deleted.
 - `inventory_movements` – append-only `receive` / `transfer` / `dispatch` / `adjustment` /
   `disposal`, with who, how (`manual` / `qr_scan` / `system`), FEFO compliance and an
@@ -90,6 +95,7 @@ no receiving expired stock, no dispatching non-active or expired batches, and
 **reserved stock cannot be moved, disposed, dispatched loose or taken by another
 order** (including Component 4's `pharmacy_dispatch_order()`). Rows are locked in a
 fixed order to avoid deadlocks. Only the service role may call the functions.
+Incoming stock must also fit physically (see *Physical dimensions*).
 
 ## Pharmacy order fulfilment
 
@@ -159,8 +165,13 @@ Warehouse staff unless marked *admin*.
 |---|---|
 | `GET /api/medicines` · `/categories` · `/:id` | catalogue (any staff role) |
 | `POST /api/medicines` · `PATCH /:id` | *admin*: create / edit |
+| `PUT /api/medicines/:id/carton` | *admin*: shipping carton (`confirmed` when in stock) |
+| `GET /api/medicines/carton-profiles`; `POST` · `PATCH /:id` | carton profiles (*admin* writes) |
 | `GET /api/warehouse/warehouses` · `POST` · `PATCH /:id` | warehouses (*admin* writes) |
 | `GET /api/warehouse/storage` · `/locations` · `/locations/:id/label` | hierarchy with contents · flat list · location QR label |
+| `GET /api/warehouse/storage/locations/:id` | one location: stock, measurements, space and load used |
+| `PUT /api/warehouse/storage/locations/:id/measurements` | *admin*: measurements (`confirmed` when it holds stock) |
+| `GET /api/warehouse/storage/presets`; `POST` · `PATCH /:id` | shelf presets (*admin* writes) |
 | `POST /api/warehouse/storage/zones` · `/racks` · `/locations`; `PATCH /zones/:id` · `/racks/:id` · `/locations/:id` | *admin*: structure |
 | `GET /api/warehouse/batches` · `/:id`; `POST /` | batches; register a batch (issues its QR) |
 | `PATCH /api/warehouse/batches/:id` | *admin*: status |
@@ -210,9 +221,48 @@ Rule-based multi-criteria scoring – a transparent heuristic, not a trained mod
 Hard constraints (same as the database checks) remove unsuitable locations; the rest
 are scored on expiry ↔ accessibility match (40%), capacity fit (25%), consolidation
 (25%) and zone efficiency (10%), returned with factor values, reasons and rejected
-locations. Invalid input (e.g. all weights zero) is a 422. If the service is down,
+locations. Capacity fit is the quantity divided by the tightest limit of the location:
+free units, shelf space or load. Equal scores: nearer to dispatch, then location code.
+Locations that could be checked physically come before those that could not. If no
+location holds the whole quantity, the answer lists locations for a manual split;
+batches are never split automatically. Invalid input (e.g. all weights zero) is a 422. If the service is down,
 Receive & Allocate lists compatible locations nearest to dispatch, labelled
-"not optimised", so receiving continues.
+"not optimised", so receiving continues; the database still checks the fit.
+
+## Physical dimensions
+
+Staff choose the medicine, batch and quantity only. Carton size and weight come from the
+medicine, shelf size and load limit from the location. One stock unit is one carton.
+
+**Setting up** (warehouse managers): **Carton profiles** in the sidebar (profiles and the
+carton of each medicine); **Warehouse setup → Storage Dimension Presets** and **Add
+location**; an existing location is measured on its own page, opened from the storage map.
+The suggested profiles and presets are illustrative sizes, not WHO, GS1 or ISO standards.
+
+**Placement rule** (`ai-service/warehouse/packing.py`, repeated in SQL in
+`warehouse_location_fit()`; both run the cases in `ai-service/tests/fixtures/packing_cases.json`):
+
+- Six carton orientations are tried, or the two upright ones for "keep upright".
+- Cartons stand in a grid: `floor(length / l) × floor(width / w) × floor((height − clearance) / h)`.
+- Cartons of one size take full-depth slices along the shelf length; another size starts a
+  new slice. The orientation with the most room is used.
+- The weight of all cartons must stay within the maximum load.
+
+This is a cautious grid heuristic, not exact 3D packing: it may refuse a load that a
+person could arrange by hand. It does not know how many cartons may be stacked.
+
+**When it is enforced.** The recommendation uses it to filter and rank, and
+`record_inventory_movement()` checks it again inside the transaction for receipts and
+transfers. Units reserved for an order keep their space until dispatch.
+
+**Missing measurements.** A location or carton without measurements is shown as *not
+checked*, never as checked. Per warehouse, such stock is allowed (`standard`, the default)
+or refused (`strict`): Warehouse setup → Warehouses.
+
+**Changing measurements.** Values that would no longer hold the stock already there are
+refused, a change that affects existing stock needs a confirmation, and every change is
+written to `audit_logs` with the old and new values. `measurement_source` says where a
+location's values come from: `demo`, `preset`, `custom` or `verified`.
 
 ## Setup and run
 
@@ -220,7 +270,9 @@ Receive & Allocate lists compatible locations nearest to dispatch, labelled
    `20261008000000_create_warehouse_schema.sql`,
    `20261008000001_grant_profiles_to_service_role.sql` and (after the pharmacy and
    cold-chain migrations) `20261018000000_warehouse_order_fulfilment.sql` and
-   `20261018000001_staff_warehouse_assignment.sql`. Do not
+   `20261018000001_staff_warehouse_assignment.sql`, and last
+   `20261225000000_warehouse_physical_dimensions.sql` (optional demo values:
+   `supabase/seed/sample_warehouse_dimensions.sql`). Do not
    re-run `20261008000000` afterwards: it would re-create the old
    `record_inventory_movement()` signature next to the new one.
 2. Assign roles in **Warehouse → Staff** (warehouse staff need `warehouse_staff`).
@@ -252,7 +304,9 @@ cd frontend && npm run lint && npm run build
   to pharmacies, so an order may need a reduced quantity.
 - A pick confirms the whole reserved quantity of one batch at one location; partial
   picks need the allocation to be cancelled and re-made.
-- Batches larger than any free location must be split manually.
+- Batches larger than any free location must be split manually; the app suggests locations.
+- The physical fit is a grid heuristic without stacking limits, and is only as good as the
+  measurements. The SAMPLE warehouse has demo values, not real ones.
 - Cold-chain handoff retries need a signed-in user (no background worker).
 - A shipment handed over at dispatch is monitored without a sensor device until the
   Cold Chain component assigns one (pending in Component 2).

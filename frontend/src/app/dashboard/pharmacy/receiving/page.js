@@ -63,7 +63,7 @@ export default async function ReceivingPage() {
                     ))}
                   </ul>
                   {s.discrepancyCount > 0 && (
-                    <p className="text-xs text-amber-900">{s.discrepancyCount} discrepancy report(s) recorded</p>
+                    <p className="text-xs text-foreground">{s.discrepancyCount} discrepancy report(s) recorded</p>
                   )}
                   <Button nativeButton={false} render={<Link href={`/dashboard/pharmacy/receiving/${s.id}`} />}>Inspect and receive</Button>
                 </CardContent>

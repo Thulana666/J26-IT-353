@@ -3,6 +3,8 @@
 const supabase = require("../config/supabase");
 const { HttpError, unwrap } = require("./errors");
 const { toLocation, toStockItem } = require("./mappers");
+const { toCarton } = require("./dimensions");
+const { scopedWarehouseId } = require("../platform/request-scope");
 
 // PostgREST returns at most 1000 rows per request.
 const PAGE_SIZE = 1000;
@@ -24,11 +26,11 @@ const byLocationCode = (a, b) =>
   naturalCompare(a.zoneCode, b.zoneCode) ||
   naturalCompare(a.code ?? a.locationCode, b.code ?? b.locationCode);
 
-const WAREHOUSE_SELECT =
-  "id, code, name, address, near_expiry_days, critical_expiry_days, is_active, location:locations(id, name, location_type)";
+// "*" rather than a column list: the app keeps working, without
+// measurements, until 20261225000000_warehouse_physical_dimensions.sql is applied.
+const WAREHOUSE_SELECT = "*, location:locations(id, name, location_type)";
 
-const MEDICINE_SELECT =
-  "id, name, generic_name, dosage_form, strength, unit, storage_condition, is_controlled, is_active, category:medicine_categories(id, name)";
+const MEDICINE_SELECT = "*, category:medicine_categories(id, name)";
 
 const BATCH_SELECT =
   `id, batch_number, manufacturing_date, expiry_date, supplier, status, notes, created_at, medicine_id, medicine:medicines(${MEDICINE_SELECT})`;
@@ -38,14 +40,30 @@ const MOVEMENT_SELECT =
   "fefo_compliant, fefo_override_reason, reference, notes, created_at, " +
   "batch:batches(batch_number, expiry_date, medicine:medicines(name, strength))";
 
+// Inside a warehouse user's request (platform/request-scope.js) every reader
+// below returns that warehouse's rows only; another warehouse's id finds nothing.
 async function getWarehouses() {
-  return unwrap(await supabase.from("warehouses").select(WAREHOUSE_SELECT).order("code"));
+  let query = supabase.from("warehouses").select(WAREHOUSE_SELECT).order("code");
+  const scoped = scopedWarehouseId();
+  if (scoped) query = query.eq("id", scoped);
+  return unwrap(await query);
 }
 
 async function getWarehouse(id) {
+  const scoped = scopedWarehouseId();
+  if (scoped && id !== scoped) throw new HttpError(404, "Warehouse not found");
   const row = unwrap(await supabase.from("warehouses").select(WAREHOUSE_SELECT).eq("id", id).maybeSingle());
   if (!row) throw new HttpError(404, "Warehouse not found");
   return row;
+}
+
+// The warehouse to filter by: the request's scope wins; asking for another
+// warehouse inside a scope yields NO_WAREHOUSE (matches nothing).
+const NO_WAREHOUSE = "00000000-0000-0000-0000-000000000000";
+function warehouseFilter(warehouseId) {
+  const scoped = scopedWarehouseId();
+  if (!scoped) return warehouseId;
+  return warehouseId && warehouseId !== scoped ? NO_WAREHOUSE : scoped;
 }
 
 async function getMedicine(id) {
@@ -61,6 +79,7 @@ async function getBatch(id) {
 }
 
 async function getLocations({ warehouseId } = {}) {
+  warehouseId = warehouseFilter(warehouseId);
   const rows = await fetchAll(() => {
     let query = supabase.from("storage_location_overview").select("*").order("storage_location_id");
     if (warehouseId) query = query.eq("warehouse_id", warehouseId);
@@ -73,11 +92,13 @@ async function getLocation(id) {
   const row = unwrap(
     await supabase.from("storage_location_overview").select("*").eq("storage_location_id", id).maybeSingle()
   );
-  if (!row) throw new HttpError(404, "Storage location not found");
+  const scoped = scopedWarehouseId();
+  if (!row || (scoped && row.warehouse_id !== scoped)) throw new HttpError(404, "Storage location not found");
   return toLocation(row);
 }
 
 async function getStock({ warehouseId, medicineId, batchId } = {}) {
+  warehouseId = warehouseFilter(warehouseId);
   const rows = await fetchAll(() => {
     let query = supabase.from("warehouse_stock_overview").select("*").order("stock_id");
     if (warehouseId) query = query.eq("warehouse_id", warehouseId);
@@ -86,6 +107,46 @@ async function getStock({ warehouseId, medicineId, batchId } = {}) {
     return query;
   });
   return rows.map(toStockItem).sort(byLocationCode);
+}
+
+// medicine id -> its carton, or null when it is not measured.
+async function getCartons() {
+  const rows = await fetchAll(() => supabase.from("medicines").select("*").order("id"));
+  return new Map(rows.map((row) => [row.id, toCarton(row)]));
+}
+
+// location id -> row of warehouse_physical_overview(). Empty until the
+// migration that adds the function is applied (every location then shows as
+// not measured).
+async function getPhysicalOverview(warehouseId) {
+  const rows = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .rpc("warehouse_physical_overview", { p_warehouse_id: warehouseId })
+      .order("storage_location_id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error?.code === "PGRST202") break;
+    const page = unwrap({ data, error }) ?? [];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return new Map(rows.map((row) => [row.storage_location_id, row]));
+}
+
+// Records a configuration change in the shared audit log. Stock movements and
+// measurement changes are recorded inside the database functions.
+async function audit(req, { action, entityType, entityId = null, details = {} }) {
+  const { error } = await supabase.from("audit_logs").insert({
+    actor_id: req.user.id,
+    actor_role: req.user.orgRole ?? req.user.platformRole,
+    organization_id: req.user.organization?.id ?? null,
+    module: "warehouse",
+    action,
+    entity_type: entityType,
+    entity_id: entityId,
+    details,
+  });
+  if (error) console.error(`[warehouse] audit log failed: ${error.message}`);
 }
 
 // user id -> display name (full name, else email).
@@ -142,6 +203,10 @@ module.exports = {
   getLocations,
   getLocation,
   getStock,
+  warehouseFilter,
+  getCartons,
+  getPhysicalOverview,
+  audit,
   getPeopleNames,
   rpc,
   callMovementFunction,

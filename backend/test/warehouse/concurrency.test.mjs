@@ -155,4 +155,34 @@ describe("concurrent warehouse operations on a real PostgreSQL server", { skip: 
     const after = await one("select coalesce(sum(quantity), 0)::int q from warehouse_stock where batch_id = $1", [BATCH]);
     assert.equal(after.q, stock.quantity - done * 6);
   });
+
+  test("put-aways racing for one shelf never overfill it physically", async () => {
+    // Room for 100 units on paper, but the shelf only takes 16 of these cartons.
+    const medicine = (await one("insert into medicines (name, strength, carton_length_cm, carton_width_cm, carton_height_cm, carton_weight_kg) values ('TEST Boxes', '1', 20, 15, 10, 1) returning id")).id;
+    const shelf = (await one(
+      "insert into storage_locations (rack_id, code, capacity_units, usable_length_cm, usable_width_cm, usable_height_cm, max_load_kg, measurement_source) " +
+        "select rack_id, 'CC-2', 100, 40, 30, 40, 100, 'custom' from storage_locations where id = $1 returning id", [LOCATION])).id;
+    const batches = await Promise.all(Array.from({ length: PARALLEL }, (_, i) =>
+      one("insert into batches (medicine_id, batch_number, expiry_date) values ($1, $2, current_date + 200) returning id", [medicine, `CC-P${i}`])));
+    const results = await settled(batches.map(({ id }) => pool.query("select * from record_inventory_movement($1, 'receive', 5, null, $2)", [id, shelf])));
+    assert.equal(fulfilled(results).length, 3);
+    for (const error of rejected(results)) assert.match(error.message, /shelf space for 1 more/);
+    const fit = await one("select * from warehouse_location_fit($1, $2)", [shelf, medicine]);
+    assert.deepEqual([fit.stock_fits, fit.space_remaining], [true, 1]);
+  });
+
+  test("a shelf cannot shrink while stock is being put on it", async () => {
+    const medicine = (await one("select id from medicines where name = 'TEST Boxes'")).id;
+    const shelf = (await one(
+      "insert into storage_locations (rack_id, code, capacity_units, usable_length_cm, usable_width_cm, usable_height_cm, max_load_kg, measurement_source) " +
+        "select rack_id, 'CC-3', 100, 40, 30, 40, 100, 'custom' from storage_locations where id = $1 returning id", [LOCATION])).id;
+    const batch = (await one("insert into batches (medicine_id, batch_number, expiry_date) values ($1, 'CC-S', current_date + 200) returning id", [medicine])).id;
+    // Whichever comes first wins; the other is refused.
+    const results = await settled([
+      pool.query("select * from record_inventory_movement($1, 'receive', 16, null, $2)", [batch, shelf]),
+      pool.query("select * from warehouse_set_location_measurements($1, 20, 30, 40, 100, 0, 'custom')", [shelf]),
+    ]);
+    assert.equal(fulfilled(results).length, 1);
+    assert.equal((await one("select stock_fits from warehouse_location_fit($1)", [shelf])).stock_fits, true);
+  });
 });

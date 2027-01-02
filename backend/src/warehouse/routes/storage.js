@@ -5,11 +5,13 @@ const QRCode = require("qrcode");
 const store = require("../store");
 const { HttpError, unwrap } = require("../errors");
 const { rules, validate, fieldError, toColumns } = require("../validation");
-const { requireAdmin } = require("../auth");
+const { requireWarehouseManager } = require("../auth");
 const { buildHierarchy } = require("../services");
 const { todayISO } = require("../dates");
 const { STORAGE_CONDITIONS, ZONE_TYPES, ACCESSIBILITY } = require("../constants");
 const { buildLocationPayload } = require("../fulfilment");
+const { SHELF_FIELDS, resolveShelf, toPhysical, toShelfPreset } = require("../dimensions");
+const { shelfPresets } = require("./dimension-library");
 
 const router = express.Router();
 const { supabase } = store;
@@ -20,6 +22,19 @@ router.get("/", async (req, res) => {
   const today = todayISO();
   res.json({ today, warehouses: await buildHierarchy({ warehouseId }, today) });
 });
+
+// /api/warehouse/storage/presets - suggested shelf sizes.
+router.use("/presets", shelfPresets);
+
+// The preset chosen for a location. A preset that is no longer active is only
+// accepted when the location already uses it.
+async function chosenPreset(id, currentId) {
+  if (!id) return null;
+  const row = unwrap(await supabase.from("shelf_dimension_presets").select("*").eq("id", id).maybeSingle());
+  if (!row) throw fieldError("shelfPresetId", "does not exist");
+  if (!row.is_active && id !== currentId) throw fieldError("shelfPresetId", "is inactive");
+  return toShelfPreset(row);
+}
 
 // GET /api/warehouse/storage/locations - flat list for pickers.
 router.get("/locations", async (req, res) => {
@@ -40,7 +55,7 @@ router.get("/locations", async (req, res) => {
   res.json({ locations });
 });
 
-router.post("/zones", requireAdmin, async (req, res) => {
+router.post("/zones", requireWarehouseManager, async (req, res) => {
   const values = validate(req.body, {
     warehouseId: rules.uuid({ required: true }),
     code: rules.string({ required: true, max: 20 }),
@@ -67,7 +82,7 @@ router.post("/zones", requireAdmin, async (req, res) => {
   res.status(201).json({ zone: row });
 });
 
-router.post("/racks", requireAdmin, async (req, res) => {
+router.post("/racks", requireWarehouseManager, async (req, res) => {
   const values = validate(req.body, {
     zoneId: rules.uuid({ required: true }),
     code: rules.string({ required: true, max: 20 }),
@@ -92,7 +107,7 @@ const LOCATION_COLUMNS = {
   isActive: "is_active",
 };
 
-router.post("/locations", requireAdmin, async (req, res) => {
+router.post("/locations", requireWarehouseManager, async (req, res) => {
   const values = validate(req.body, {
     rackId: rules.uuid({ required: true }),
     code: rules.string({ required: true, max: 30 }),
@@ -100,13 +115,30 @@ router.post("/locations", requireAdmin, async (req, res) => {
     capacityUnits: rules.int({ required: true, min: 1, max: 1_000_000 }),
     accessibility: rules.oneOf(ACCESSIBILITY, { default: "medium" }),
   });
+  const shelfValues = validate(req.body, SHELF_FIELDS);
+  const shelf = resolveShelf(shelfValues, await chosenPreset(shelfValues.shelfPresetId));
   const row = unwrap(
-    await supabase.from("storage_locations").insert(toColumns(values, LOCATION_COLUMNS)).select("id").single()
+    await supabase
+      .from("storage_locations")
+      .insert({
+        ...toColumns(values, LOCATION_COLUMNS),
+        ...(shelf && {
+          shelf_preset_id: shelf.presetId,
+          usable_length_cm: shelf.lengthCm,
+          usable_width_cm: shelf.widthCm,
+          usable_height_cm: shelf.heightCm,
+          max_load_kg: shelf.maxLoadKg,
+          clearance_cm: shelf.clearanceCm,
+          measurement_source: shelf.source,
+        }),
+      })
+      .select("id")
+      .single()
   );
   res.status(201).json({ location: await store.getLocation(row.id) });
 });
 
-router.patch("/locations/:id", requireAdmin, async (req, res) => {
+router.patch("/locations/:id", requireWarehouseManager, async (req, res) => {
   const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
   const values = validate(req.body, {
     level: rules.int({ min: 1, max: 20 }),
@@ -123,9 +155,50 @@ router.patch("/locations/:id", requireAdmin, async (req, res) => {
   res.json({ location: await store.getLocation(id) });
 });
 
+// GET /api/warehouse/storage/locations/:id - one location with its contents
+// and physical state.
+router.get("/locations/:id", async (req, res) => {
+  const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
+  const location = await store.getLocation(id);
+  const today = todayISO();
+  const [warehouse] = await buildHierarchy({ warehouseId: location.warehouseId }, today);
+  const detailed = warehouse.zones.flatMap((z) => z.racks.flatMap((r) => r.locations)).find((l) => l.id === id);
+  res.json({ today, location: detailed ?? { ...location, stock: [], physical: toPhysical(location.shelf) } });
+});
+
+// PUT /api/warehouse/storage/locations/:id/measurements - usable size, load
+// limit and clearance, from a preset, typed in, or a preset with some values
+// changed; values left out stay as they are. `verified` marks them as measured
+// on site. Refused by the database when the stock there would no longer fit.
+router.put("/locations/:id/measurements", requireWarehouseManager, async (req, res) => {
+  const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
+  const { confirmed, ...values } = validate(req.body, { ...SHELF_FIELDS, confirmed: rules.bool({ default: false }) });
+  const current = await store.getLocation(id);
+  const shelf = resolveShelf(values, await chosenPreset(values.shelfPresetId, current.shelf?.presetId), current.shelf);
+  if (!shelf) throw new HttpError(400, "Choose a preset or enter the measurements");
+  if (current.occupiedUnits > 0 && !confirmed) {
+    throw new HttpError(409, `Location ${current.code} holds ${current.occupiedUnits} unit(s). Confirm the change of its measurements.`, {
+      needsConfirmation: true,
+    });
+  }
+  await store.rpc("warehouse_set_location_measurements", {
+    p_location_id: id,
+    p_length_cm: shelf.lengthCm,
+    p_width_cm: shelf.widthCm,
+    p_height_cm: shelf.heightCm,
+    p_max_load_kg: shelf.maxLoadKg,
+    p_clearance_cm: shelf.clearanceCm,
+    p_source: shelf.source,
+    p_preset_id: shelf.presetId,
+    p_actor: req.user.id,
+    p_actor_role: req.user.orgRole,
+  });
+  res.json({ location: await store.getLocation(id) });
+});
+
 // PATCH /api/warehouse/storage/zones/:id - name, temperature range, secure flag.
 // Zone type and storage condition are fixed once stock may be stored there.
-router.patch("/zones/:id", requireAdmin, async (req, res) => {
+router.patch("/zones/:id", requireWarehouseManager, async (req, res) => {
   const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
   const values = validate(req.body, {
     name: rules.string({ max: 120 }),
@@ -156,7 +229,7 @@ router.patch("/zones/:id", requireAdmin, async (req, res) => {
   res.json({ zone: row });
 });
 
-router.patch("/racks/:id", requireAdmin, async (req, res) => {
+router.patch("/racks/:id", requireWarehouseManager, async (req, res) => {
   const { id } = validate(req.params, { id: rules.uuid({ required: true }) });
   const values = validate(req.body, {
     code: rules.string({ max: 20 }),

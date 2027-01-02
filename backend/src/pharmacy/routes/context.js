@@ -1,35 +1,21 @@
 // GET /api/pharmacy/context - the signed-in user's role and the pharmacies
-// they can work with (drives the dashboard navigation and pharmacy switcher).
+// they can work with: pharmacy staff their own; warehouse staff the pharmacies
+// their warehouse supplies (no current pharmacy).
 
 const express = require("express");
 const { supabase } = require("../store");
 const { unwrap } = require("../errors");
-const { PHARMACY_SELECT } = require("../auth");
+const { PHARMACY_SELECT, visiblePharmacyIds } = require("../auth");
 const { toPharmacy } = require("../mappers");
-const { UUID_RE } = require("../../warehouse/validation");
 
 const router = express.Router();
 
 router.get("/", async (req, res) => {
   const { user } = req;
   let pharmacies = [];
-  if (user.isAdmin || user.isWarehouseStaff) {
-    pharmacies = unwrap(await supabase.from("pharmacies").select(PHARMACY_SELECT).order("name"));
-  } else if (user.isPharmacyStaff && user.pharmacyId) {
-    pharmacies = unwrap(await supabase.from("pharmacies").select(PHARMACY_SELECT).eq("id", user.pharmacyId));
-  }
-
-  let current = null;
-  if (user.isPharmacyStaff) {
-    current = pharmacies[0] ?? null;
-  } else if (user.isAdmin) {
-    const requested = req.get("x-pharmacy-id");
-    current =
-      (requested && UUID_RE.test(requested) && pharmacies.find((p) => p.id === requested)) ||
-      pharmacies.find((p) => p.id === user.pharmacyId) ||
-      pharmacies.find((p) => p.is_active) ||
-      null;
-  }
+  const ids = visiblePharmacyIds(req);
+  if (ids.length) pharmacies = unwrap(await supabase.from("pharmacies").select(PHARMACY_SELECT).in("id", ids).order("name"));
+  const current = user.isPharmacyStaff ? (pharmacies.find((p) => p.id === user.pharmacyId) ?? null) : null;
 
   const count = async (table, build) => {
     const { count: n, error } = await build(supabase.from(table).select("id", { count: "exact", head: true }));
@@ -50,8 +36,10 @@ router.get("/", async (req, res) => {
       fullName: user.fullName,
       role: user.role,
       isActive: user.isActive,
-      isAdmin: user.isAdmin,
-      canUsePharmacy: user.isAdmin || (user.isPharmacyStaff && Boolean(user.pharmacyId)),
+      isAdmin: false,
+      isManager: user.isManager,
+      organization: user.organization,
+      canUsePharmacy: user.isPharmacyStaff,
     },
     pharmacies: pharmacies.map(toPharmacy),
     currentPharmacy: toPharmacy(current),

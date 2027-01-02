@@ -44,7 +44,7 @@ export function StartMonitoringForm({ shipments }) {
             ))}
           </ul>
           {shipment.warnings.map((warning) => (
-            <p key={warning} className="mt-2 text-amber-300">
+            <p key={warning} className="mt-2 text-warning">
               {warning}
             </p>
           ))}

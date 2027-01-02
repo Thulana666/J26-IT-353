@@ -18,18 +18,20 @@ async function audit(req, { action, entityType, entityId = null, pharmacyId = nu
   if (error) console.error(`[pharmacy] audit log failed: ${error.message}`);
 }
 
-// Filters a query to the pharmacies the user may see. Admins working in one
-// pharmacy see that pharmacy unless they ask for ?scope=all.
-function scopeToVisible(query, req) {
-  const ids = visiblePharmacyIds(req);
+// Filters a query to the pharmacies the user may see (?pharmacyId= narrows it
+// to one of them). For warehouse staff, warehouseColumn (the table's
+// warehouse_id, or an embedded one) keeps records addressed to their own
+// warehouse.
+function scopeToVisible(query, req, { warehouseColumn } = {}) {
+  let ids = visiblePharmacyIds(req);
   const requested = req.query.pharmacyId;
-  if (ids === null) {
-    if (typeof requested === "string" && requested) return query.eq("pharmacy_id", parse(id, requested));
-    const current = req.get("x-pharmacy-id");
-    if (req.user.isAdmin && req.query.scope !== "all" && current) return query.eq("pharmacy_id", parse(id, current));
-    return query;
+  if (typeof requested === "string" && requested) {
+    const one = parse(id, requested);
+    ids = ids.filter((visible) => visible === one);
   }
-  return query.in("pharmacy_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+  query = query.in("pharmacy_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+  if (req.user.isWarehouseStaff && warehouseColumn) query = query.eq(warehouseColumn, req.user.warehouseId);
+  return query;
 }
 
 const listQuery = z.object({
@@ -73,12 +75,12 @@ const single = (value) => (Array.isArray(value) ? (value[0] ?? null) : (value ??
 const PRODUCT = `medicine:medicines(${MEDICINE_SELECT})`;
 
 const ORDER_SELECT =
-  "id, order_number, pharmacy_id, status, notes, created_by, submitted_at, dispatched_at, received_at, cancelled_at, cancel_reason, " +
+  "id, order_number, pharmacy_id, warehouse_id, status, notes, created_by, submitted_at, dispatched_at, received_at, cancelled_at, cancel_reason, " +
   `pharmacy:pharmacies(name), items:purchase_order_items(id, quantity_ordered, recommendation_id, notes, ${PRODUCT}), ` +
   "shipment:shipments(id, shipment_number, status)";
 
 const SHIPMENT_SELECT =
-  "id, shipment_number, order_id, pharmacy_id, status, dispatched_by, dispatched_at, received_by, received_at, notes, receipt_notes, " +
+  "id, shipment_number, order_id, pharmacy_id, warehouse_id, status, dispatched_by, dispatched_at, received_by, received_at, notes, receipt_notes, " +
   "purchase_order:purchase_orders(order_number), pharmacy:pharmacies(name), " +
   "items:shipment_items(id, order_item_id, quantity_shipped, units_per_pack, quantity_received, quantity_damaged, quantity_accepted, " +
   "unit_cost, unit_price, verification_status, scan_count, accepted_at, batch:batches(id, batch_number, manufacturing_date, expiry_date, status), " +
@@ -95,7 +97,7 @@ const SALE_SELECT =
   `items:sale_items(id, quantity, unit_price, line_total, fefo_compliant, batch:batches(batch_number, expiry_date), ${PRODUCT})`;
 
 const RETURN_SELECT =
-  "id, return_number, pharmacy_id, status, notes, requested_by, requested_at, reviewed_by, reviewed_at, review_notes, received_by, " +
+  "id, return_number, pharmacy_id, warehouse_id, status, notes, requested_by, requested_at, reviewed_by, reviewed_at, review_notes, received_by, " +
   "received_at, receipt_notes, pharmacy:pharmacies(name), " +
   `items:return_items(id, inventory_id, quantity, reason, notes, restocked_packs, batch:batches(id, batch_number, expiry_date, status), ${PRODUCT})`;
 

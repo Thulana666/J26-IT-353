@@ -1,15 +1,15 @@
 // /api/pharmacy/settings - settings of the current pharmacy.
 //
 // GET    /                     pharmacy profile, defaults, reorder settings per product
-// PATCH  /defaults             lead time, review period, service level, windows (staff, admin)
-// PATCH  /profile              name, contact, warehouse, tax, discount limit (admin)
-// PUT    /reorder/:medicineId  product reorder settings (staff, admin)
+// PATCH  /defaults             lead time, review period, service level, windows (staff, manager)
+// PATCH  /profile              name, contact, warehouse, tax, discount limit (manager)
+// PUT    /reorder/:medicineId  product reorder settings (staff, manager)
 // DELETE /reorder/:medicineId  back to the pharmacy defaults
 
 const express = require("express");
 const { supabase, getMedicines, getReorderSettings } = require("../store");
 const { unwrap } = require("../errors");
-const { requirePharmacyStaff, requireAdmin, pharmacyScope, PHARMACY_SELECT } = require("../auth");
+const { requirePharmacyStaff, requirePharmacyManager, pharmacyScope, PHARMACY_SELECT } = require("../auth");
 const { parse, z, id, int, num, text, requiredText, nullable, bool } = require("../validation");
 const { toPharmacy, toProduct } = require("../mappers");
 const { resolveSettings } = require("../analytics/service");
@@ -43,7 +43,7 @@ router.get("/", async (req, res) => {
   const stockedIds = new Set(stocked.map((r) => r.medicine_id));
   res.json({
     pharmacy: toPharmacy(req.pharmacy),
-    canEditProfile: req.user.isAdmin,
+    canEditProfile: req.user.isManager,
     warehouses,
     products: medicines
       .map((m) => ({
@@ -97,7 +97,7 @@ const profileBody = z.object({
   isActive: bool,
 });
 
-router.patch("/profile", requireAdmin, async (req, res) => {
+router.patch("/profile", requirePharmacyManager, async (req, res) => {
   const body = parse(profileBody, req.body);
   const row = await updatePharmacy(
     req,

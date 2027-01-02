@@ -14,8 +14,8 @@ export function ConfirmDelivery({ shipmentId, pharmacyName }) {
 
   if (state?.ok) {
     return (
-      <div role="status" className="flex flex-col gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4">
-        <p className="text-lg font-semibold text-emerald-400">Delivery completed successfully.</p>
+      <div role="status" className="flex flex-col gap-3 rounded-xl border border-success/40 bg-success/10 p-4">
+        <p className="text-lg font-semibold text-success">Delivery completed successfully.</p>
         <Button nativeButton={false} render={<Link href="/driver/dashboard" />} size="lg" variant="outline" className="h-12 w-full text-base">
           Back to my deliveries
         </Button>

@@ -7,6 +7,7 @@ import { createReturnAction, lookupCodeAction } from "@/app/dashboard/pharmacy/a
 import { BarcodeInput } from "@/components/pharmacy/barcode-input";
 import { StatusBadge } from "@/components/pharmacy/badges";
 import { FormMessage, selectClass } from "@/components/pharmacy/forms";
+import { IconButton } from "@/components/icon-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -97,7 +98,7 @@ export function ReturnBuilder({ eligible }) {
           </div>
         </div>
       </div>
-      {notice && <p className="text-sm text-amber-800">{notice}</p>}
+      {notice && <p className="text-sm text-warning">{notice}</p>}
 
       {lines.length > 0 && (
         <Table>
@@ -140,9 +141,9 @@ export function ReturnBuilder({ eligible }) {
                   <Input value={l.notes} aria-label="Notes" onChange={(e) => update(l.batch.inventoryId, { notes: e.target.value })} />
                 </TableCell>
                 <TableCell>
-                  <Button variant="ghost" size="icon-sm" aria-label="Remove" onClick={() => setLines((c) => c.filter((x) => x !== l))}>
-                    <Trash2 size={14} />
-                  </Button>
+                  <IconButton label="Remove line" variant="ghost" size="icon-sm" onClick={() => setLines((c) => c.filter((x) => x !== l))}>
+                    <Trash2 size={14} aria-hidden="true" />
+                  </IconButton>
                 </TableCell>
               </TableRow>
             ))}

@@ -140,7 +140,7 @@ export function BarcodeInput({ id = "scan", label = "Scan or type a barcode", pl
         </div>
         <span className="text-xs text-muted-foreground">Barcode readers work here directly: keep the cursor in this box and scan.</span>
       </form>
-      {cameraNote && <p className="text-xs text-amber-800">{cameraNote}</p>}
+      {cameraNote && <p className="text-xs text-warning">{cameraNote}</p>}
       {cameraOn && <video ref={videoRef} className="max-h-56 w-full rounded-lg bg-black object-cover" muted playsInline aria-label="Camera preview" />}
     </div>
   );

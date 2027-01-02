@@ -26,7 +26,7 @@ const STATUSES = ["submitted", "dispatched", "received", "cancelled"];
 async function loadOrder(req, orderId) {
   const row = unwrap(await supabase.from("purchase_orders").select(ORDER_SELECT).eq("id", orderId).maybeSingle());
   if (!row) throw new HttpError(404, "Order not found");
-  assertCanSee(req, row.pharmacy_id, "Order");
+  assertCanSee(req, row.pharmacy_id, "Order", row.warehouse_id);
   row.shipment = single(row.shipment);
   return row;
 }
@@ -34,7 +34,7 @@ async function loadOrder(req, orderId) {
 router.get("/", requireAnyStaff, async (req, res) => {
   const { statuses, limit } = parseList(req, STATUSES);
   let query = supabase.from("purchase_orders").select(ORDER_SELECT).order("submitted_at", { ascending: false }).limit(limit);
-  query = scopeToVisible(query, req);
+  query = scopeToVisible(query, req, { warehouseColumn: "warehouse_id" });
   if (statuses.length) query = query.in("status", statuses);
   const rows = unwrap(await query);
   const names = await userNames(rows.map((r) => r.created_by));

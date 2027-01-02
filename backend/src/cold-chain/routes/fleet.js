@@ -1,4 +1,5 @@
-// Drivers and trucks for cold-chain trips (admins and warehouse staff).
+// Drivers and trucks for cold-chain trips: the warehouse's managers (the
+// warehouse runs its own deliveries), for their own warehouse's fleet only.
 //
 // /api/cold-chain/drivers
 //   GET    /             drivers with their live trip (?status=available)
@@ -20,7 +21,7 @@ const express = require("express");
 const { supabase, DRIVER_SELECT, TRUCK_SELECT, audit } = require("../store");
 const { today, daysBetween } = require("../../pharmacy/store");
 const { HttpError, unwrap } = require("../errors");
-const { requireWarehouseStaff } = require("../../pharmacy/auth");
+const { requireCarrierManager, assertOwnFleet } = require("../access");
 const { parse, z, id, driverCreate, driverUpdate, truckCreate, truckUpdate, statusBody, accountBody } = require("../validation");
 const { toDriver, toTruck } = require("../mappers");
 const { DRIVER_STATUSES, TRUCK_STATUSES } = require("../constants");
@@ -55,7 +56,12 @@ function nextStatus(current, active, kind) {
 // ---------------------------------------------------------------------------
 
 const drivers = express.Router();
-drivers.use(requireWarehouseStaff);
+drivers.use(requireCarrierManager);
+// Every route with :id works on the manager's own organization's driver.
+drivers.param("id", async (req, _res, next, driverId) => {
+  if (/^[0-9a-f-]{36}$/i.test(driverId)) await assertOwnFleet(req, "cold_chain_drivers", driverId, "Driver");
+  next();
+});
 
 const DRIVER_COLUMNS = {
   fullName: "full_name",
@@ -70,7 +76,7 @@ const toColumns = (body, map) =>
 
 drivers.get("/", async (req, res) => {
   const { status } = parse(z.object({ status: z.enum(DRIVER_STATUSES).optional() }), req.query);
-  let query = supabase.from("cold_chain_drivers").select(DRIVER_SELECT).order("full_name");
+  let query = supabase.from("cold_chain_drivers").select(DRIVER_SELECT).eq("organization_id", req.user.deliveryOrgId).order("full_name");
   if (status) query = query.eq("status", status);
   const rows = unwrap(await query);
   const trips = await liveTrips("driver_id", rows.map((r) => r.id));
@@ -85,7 +91,7 @@ drivers.post("/", async (req, res) => {
   const row = unwrap(
     await supabase
       .from("cold_chain_drivers")
-      .insert({ ...toColumns(body, DRIVER_COLUMNS), created_by: req.user.id })
+      .insert({ ...toColumns(body, DRIVER_COLUMNS), organization_id: req.user.deliveryOrgId, created_by: req.user.id })
       .select(DRIVER_SELECT)
       .single()
   );
@@ -119,10 +125,10 @@ drivers.patch("/:id/status", async (req, res) => {
   res.json({ driver: toDriver(row, null) });
 });
 
-// Driver Portal account: the driver signs up with the normal Sign up page, then
-// staff link that account here. Only a plain 'user' account (or one already
-// a driver) can become a driver account, so staff can never change the role
-// of another staff member or an admin. Unlinking makes it a plain user again.
+// Driver Portal account: the driver signs up ("Join an organization"), the
+// manager adds the account to the organization as a delivery operator
+// (Members), then links it to the driver record here. Linking changes no role:
+// the membership is what lets the account use the Driver Portal.
 //   POST   /:id/account { email }
 //   DELETE /:id/account
 async function loadDriver(driverId) {
@@ -131,28 +137,31 @@ async function loadDriver(driverId) {
   return driver;
 }
 
-async function releaseAccount(profileId) {
-  unwrap(await supabase.from("profiles").update({ role: "user" }).eq("id", profileId).eq("role", "driver"));
-}
 
 drivers.post("/:id/account", async (req, res) => {
   const { id: driverId } = parse(z.object({ id }), req.params);
   const { email } = parse(accountBody, req.body);
   const driver = await loadDriver(driverId);
   const pattern = email.replace(/[\\%_]/g, (c) => `\\${c}`);
-  const profile = unwrap(await supabase.from("profiles").select("id, email, role, status").ilike("email", pattern).maybeSingle());
+  const profile = unwrap(await supabase.from("profiles").select("id, email, status").ilike("email", pattern).maybeSingle());
   if (!profile) {
     throw new HttpError(404, "No account with this email. The driver signs up first (Sign up page), then link the account here.");
   }
   if (profile.status !== "active") throw new HttpError(409, "This account is inactive");
-  if (!["user", "driver"].includes(profile.role)) {
-    throw new HttpError(409, `This account has the role ${profile.role.replace("_", " ")}; only a plain user account can become a driver account`);
+  const membership = unwrap(
+    await supabase
+      .from("organization_memberships")
+      .select("role, status")
+      .eq("user_id", profile.id)
+      .eq("organization_id", req.user.deliveryOrgId)
+      .maybeSingle()
+  );
+  if (membership?.role !== "delivery_operator" || membership.status !== "active") {
+    throw new HttpError(409, "Add this account to your warehouse as a Driver first (Members), then link it here");
   }
   const [other] = unwrap(await supabase.from("cold_chain_drivers").select("full_name").eq("profile_id", profile.id).neq("id", driverId).limit(1));
   if (other) throw new HttpError(409, `This account is already linked to driver ${other.full_name}`);
 
-  if (driver.profile_id && driver.profile_id !== profile.id) await releaseAccount(driver.profile_id);
-  unwrap(await supabase.from("profiles").update({ role: "driver" }).eq("id", profile.id));
   const row = unwrap(await supabase.from("cold_chain_drivers").update({ profile_id: profile.id }).eq("id", driverId).select(DRIVER_SELECT).single());
   await audit(req, { action: "cold_chain.driver_account_linked", entityType: "cold_chain_driver", entityId: driverId, details: { email: profile.email } });
   res.json({ driver: toDriver(row, null) });
@@ -161,7 +170,6 @@ drivers.post("/:id/account", async (req, res) => {
 drivers.delete("/:id/account", async (req, res) => {
   const { id: driverId } = parse(z.object({ id }), req.params);
   const driver = await loadDriver(driverId);
-  if (driver.profile_id) await releaseAccount(driver.profile_id);
   const row = unwrap(await supabase.from("cold_chain_drivers").update({ profile_id: null }).eq("id", driverId).select(DRIVER_SELECT).single());
   await audit(req, { action: "cold_chain.driver_account_unlinked", entityType: "cold_chain_driver", entityId: driverId });
   res.json({ driver: toDriver(row, null) });
@@ -172,7 +180,11 @@ drivers.delete("/:id/account", async (req, res) => {
 // ---------------------------------------------------------------------------
 
 const trucks = express.Router();
-trucks.use(requireWarehouseStaff);
+trucks.use(requireCarrierManager);
+trucks.param("id", async (req, _res, next, truckId) => {
+  if (/^[0-9a-f-]{36}$/i.test(truckId)) await assertOwnFleet(req, "cold_chain_trucks", truckId, "Truck");
+  next();
+});
 
 const TRUCK_COLUMNS = {
   registrationNumber: "registration_number",
@@ -196,10 +208,10 @@ function refrigeration(next) {
 }
 
 // A device is installed in one truck at a time.
-async function assertDeviceFree(deviceId, truckId = null) {
+async function assertDeviceFree(deviceId, truckId = null, orgId = null) {
   if (!deviceId) return;
-  const device = unwrap(await supabase.from("cold_chain_devices").select("id, device_code").eq("id", deviceId).maybeSingle());
-  if (!device) throw new HttpError(404, "Device not found");
+  const device = unwrap(await supabase.from("cold_chain_devices").select("id, device_code, organization_id").eq("id", deviceId).maybeSingle());
+  if (!device || device.organization_id !== orgId) throw new HttpError(404, "Device not found");
   let query = supabase.from("cold_chain_trucks").select("registration_number").eq("device_id", deviceId);
   if (truckId) query = query.neq("id", truckId);
   const [other] = unwrap(await query.limit(1));
@@ -208,7 +220,7 @@ async function assertDeviceFree(deviceId, truckId = null) {
 
 trucks.get("/", async (req, res) => {
   const { status } = parse(z.object({ status: z.enum(TRUCK_STATUSES).optional() }), req.query);
-  let query = supabase.from("cold_chain_trucks").select(TRUCK_SELECT).order("registration_number");
+  let query = supabase.from("cold_chain_trucks").select(TRUCK_SELECT).eq("organization_id", req.user.deliveryOrgId).order("registration_number");
   if (status) query = query.eq("status", status);
   const rows = unwrap(await query);
   const trips = await liveTrips("truck_id", rows.map((r) => r.id));
@@ -218,11 +230,11 @@ trucks.get("/", async (req, res) => {
 trucks.post("/", async (req, res) => {
   const body = parse(truckCreate, req.body);
   const columns = toColumns(body, TRUCK_COLUMNS);
-  await assertDeviceFree(columns.device_id);
+  await assertDeviceFree(columns.device_id, null, req.user.deliveryOrgId);
   const row = unwrap(
     await supabase
       .from("cold_chain_trucks")
-      .insert({ ...columns, ...refrigeration(columns), created_by: req.user.id })
+      .insert({ ...columns, ...refrigeration(columns), organization_id: req.user.deliveryOrgId, created_by: req.user.id })
       .select(TRUCK_SELECT)
       .single()
   );
@@ -236,7 +248,7 @@ trucks.patch("/:id", async (req, res) => {
   if (Object.keys(changes).length === 0) throw new HttpError(400, "Nothing to change");
   const current = unwrap(await supabase.from("cold_chain_trucks").select("*").eq("id", truckId).maybeSingle());
   if (!current) throw new HttpError(404, "Truck not found");
-  if (changes.device_id !== undefined) await assertDeviceFree(changes.device_id, truckId);
+  if (changes.device_id !== undefined) await assertDeviceFree(changes.device_id, truckId, req.user.deliveryOrgId);
   const pick = (column) => (changes[column] !== undefined ? changes[column] : current[column] === null ? null : Number(current[column]));
   const next = { is_refrigerated: changes.is_refrigerated ?? current.is_refrigerated, min_temp_c: pick("min_temp_c"), max_temp_c: pick("max_temp_c") };
   const row = unwrap(

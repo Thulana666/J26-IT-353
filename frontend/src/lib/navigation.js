@@ -1,10 +1,19 @@
-const PHARMACY_ROLES = ["admin", "pharmacy_staff"];
-// Cold-chain shipments are warehouse -> pharmacy deliveries: both sides see them.
-// The warehouse side starts monitoring and manages the sensor devices.
-const COLD_CHAIN_ROLES = ["admin", "warehouse_staff", "pharmacy_staff"];
-const COLD_CHAIN_MANAGER_ROLES = ["admin", "warehouse_staff"];
-const WAREHOUSE_ROLES = ["admin", "warehouse_staff"];
-const ADMIN_ROLES = ["admin"];
+// Roles are those derived from the organization membership (lib/access.js).
+const PHARMACY_ROLES = ["pharmacy_staff"];
+// Cold-chain shipments are warehouse -> pharmacy deliveries run by the
+// warehouse itself: both see them. Warehouse staff start monitoring at
+// dispatch; the warehouse's managers run the drivers, trucks, sensor devices
+// and trips. Drivers use the Driver Portal, not the dashboard.
+const COLD_CHAIN_ROLES = ["warehouse_manager", "warehouse_staff", "pharmacy_staff"];
+const COLD_CHAIN_START_ROLES = ["warehouse_manager", "warehouse_staff"];
+const COLD_CHAIN_MANAGER_ROLES = ["warehouse_manager"];
+const WAREHOUSE_ROLES = ["warehouse_manager", "warehouse_staff"];
+// The legacy staff page (profiles.role) is superseded by organization members.
+const NOBODY = [];
+// Platform console: the Main Admin (platform owner) reviews registrations,
+// manages organizations and accounts, and sees platform totals and settings.
+// No pharmacy or warehouse records.
+const MAIN_ADMIN = ["main_admin"];
 
 // Sidebar navigation for the whole dashboard. Each system module is a
 // top-level entry; modules with several pages list them under `items`.
@@ -15,46 +24,86 @@ export const dashboardNav = [
     icon: "layout-grid",
   },
   {
+    title: "Platform administration",
+    href: "/dashboard/admin",
+    icon: "shield-check",
+    description: "Registration review, organizations, accounts and the audit log.",
+    items: [
+      {
+        title: "Registrations",
+        href: "/dashboard/admin",
+        icon: "shield-check",
+        roles: MAIN_ADMIN,
+        description: "Organizations waiting for approval, and platform totals.",
+      },
+      {
+        title: "Organizations",
+        href: "/dashboard/admin/organizations",
+        icon: "pharmacy",
+        roles: MAIN_ADMIN,
+        description: "Every pharmacy and warehouse: status, members and history.",
+      },
+      {
+        title: "Users",
+        href: "/dashboard/admin/users",
+        icon: "users",
+        roles: MAIN_ADMIN,
+        description: "Every account, its organization and role, and its status.",
+      },
+      {
+        title: "Audit log",
+        href: "/dashboard/admin/audit",
+        icon: "history",
+        roles: MAIN_ADMIN,
+        description: "Registrations, approvals, account and setting changes.",
+      },
+    ],
+  },
+  {
+    title: "Platform",
+    href: "/dashboard/platform",
+    icon: "shield-check",
+    description: "Platform totals and settings.",
+    items: [
+      {
+        title: "Overview",
+        href: "/dashboard/platform",
+        icon: "chart-column-increasing",
+        roles: MAIN_ADMIN,
+        description: "Totals across the platform. Counts only: no organization's records.",
+      },
+      {
+        title: "Settings",
+        href: "/dashboard/platform/settings",
+        icon: "settings",
+        roles: MAIN_ADMIN,
+        description: "Whether new registrations need approval.",
+      },
+    ],
+  },
+  {
     title: "Medicine Impact",
     href: "/dashboard/medicine-impact",
     icon: "syringe",
     description: "Global event analysis and medicine demand forecasting for Sri Lanka.",
     items: [
       {
-        title: "Overview",
-        href: "/dashboard/medicine-impact",
-        icon: "chart-column-increasing",
-        description: "Global event analysis and medicine demand overview for Sri Lanka.",
-      },
-      {
         title: "Events",
-        href: "/dashboard/medicine-impact/events",
+        href: "/dashboard/medicine-impact",
         icon: "earth",
-        description: "Local and global events that may affect medicine demand.",
-      },
-      {
-        title: "Articles / Sources",
-        href: "/dashboard/medicine-impact/articles",
-        icon: "file-text",
-        description: "News articles and reports linked to tracked events.",
-      },
-      {
-        title: "Impact Analysis",
-        href: "/dashboard/medicine-impact/analysis",
-        icon: "chart-bar-increasing",
-        description: "Medicines expected to be affected by current events.",
+        description: "Where events are reported in Sri Lanka, and which medicines they may raise demand for.",
       },
       {
         title: "Demand",
         href: "/dashboard/medicine-impact/demand",
-        icon: "activity",
-        description: "Recent medicine demand compared with the usual baseline.",
+        icon: "trending-up",
+        description: "Recorded medicine sales and expected demand for the next 7, 14 and 30 days.",
       },
       {
-        title: "Forecasts",
-        href: "/dashboard/medicine-impact/forecasts",
-        icon: "trending-up",
-        description: "Projected medicine demand for the coming weeks.",
+        title: "News and sources",
+        href: "/dashboard/medicine-impact/news",
+        icon: "badge-alert",
+        description: "Analysed news, the events grouped from it, and every collected article.",
       },
     ],
   },
@@ -75,7 +124,7 @@ export const dashboardNav = [
         title: "Create shipment",
         href: "/dashboard/cold-chain/start",
         icon: "package-plus",
-        roles: COLD_CHAIN_MANAGER_ROLES,
+        roles: COLD_CHAIN_START_ROLES,
         description: "Take over a shipment the warehouse dispatched and set its temperature limits.",
       },
       {
@@ -188,14 +237,23 @@ export const dashboardNav = [
         title: "Configuration",
         href: "/dashboard/warehouse/settings",
         icon: "settings",
-        roles: ADMIN_ROLES,
+        // Editing is for the warehouse's managers; the page says so to staff.
+        roles: WAREHOUSE_ROLES,
         description: "Warehouses, zones, racks, storage locations and medicines.",
+      },
+      {
+        title: "Carton Dimension Profiles",
+        href: "/dashboard/warehouse/carton-profiles",
+        icon: "settings",
+        // Editing is for the warehouse's managers, as above.
+        roles: WAREHOUSE_ROLES,
+        description: "Shipping carton sizes and the carton of each medicine, used to check what fits on a shelf.",
       },
       {
         title: "Staff",
         href: "/dashboard/warehouse/staff",
         icon: "users",
-        roles: ADMIN_ROLES,
+        roles: NOBODY,
         description: "Staff accounts, roles and access.",
       },
     ],
@@ -269,7 +327,8 @@ export const dashboardNav = [
         icon: "bell",
         roles: PHARMACY_ROLES,
         description: "Low stock, reorder, near-expiry and expired stock.",
-      },
+      },
+
       {
         title: "Settings",
         href: "/dashboard/pharmacy/settings",

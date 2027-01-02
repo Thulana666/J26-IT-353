@@ -1,60 +1,53 @@
-import { AnimatedIcon } from "@/components/icons/animated-icon";
-import { ArrowDownRightIcon } from "@/components/icons/arrow-down-right";
-import { ArrowRightIcon } from "@/components/icons/arrow-right";
-import { ArrowUpRightIcon } from "@/components/icons/arrow-up-right";
-import { Badge } from "@/components/ui/badge";
+import { ArrowDownRightIcon, ArrowRightIcon, ArrowUpRightIcon } from "lucide-react";
+import { StatusBadge as ToneBadge } from "@/components/app/status-badge";
 import { formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const LEVEL_STYLES = {
-  critical: "bg-red-500/15 text-red-400",
-  high: "bg-orange-500/15 text-orange-400",
-  medium: "bg-amber-500/15 text-amber-300",
-  low: "bg-emerald-500/15 text-emerald-400",
-};
+const LEVEL_TONES = { critical: "critical", high: "danger", medium: "warning", low: "success" };
 
-const STATUS_STYLES = {
+const STATUS_TONES = {
   // Events
-  active: "bg-red-500/15 text-red-400",
-  monitoring: "bg-sky-500/15 text-sky-400",
-  resolved: "bg-muted text-muted-foreground",
+  active: "danger",
+  monitoring: "info",
+  resolved: "neutral",
   // Article processing (NLP pipeline)
-  pending: "bg-muted text-muted-foreground",
-  processing: "bg-sky-500/15 text-sky-400",
-  processed: "bg-emerald-500/15 text-emerald-400",
-  failed: "bg-red-500/15 text-red-400",
+  pending: "neutral",
+  processing: "info",
+  processed: "success",
+  failed: "danger",
 };
 
 // Severity / impact / relevance levels: critical, high, medium, low.
 export function LevelBadge({ level }) {
   return (
-    <Badge className={cn("capitalize", LEVEL_STYLES[level])} variant="secondary">
+    <ToneBadge tone={LEVEL_TONES[level]} className="capitalize">
       {level}
-    </Badge>
+    </ToneBadge>
   );
 }
 
 export function StatusBadge({ status }) {
   return (
-    <Badge className={cn("capitalize", STATUS_STYLES[status])} variant="secondary">
+    <ToneBadge tone={STATUS_TONES[status]} className="capitalize">
       {status}
-    </Badge>
+    </ToneBadge>
   );
 }
 
-// Percentage change with an up/down arrow.
+// Percentage change with an up/down arrow. Up means more demand (warning),
+// down means less (info); neither is good or bad on its own.
 export function ChangeBadge({ value }) {
-  const icon = value > 0 ? ArrowUpRightIcon : value < 0 ? ArrowDownRightIcon : ArrowRightIcon;
+  const Icon = value > 0 ? ArrowUpRightIcon : value < 0 ? ArrowDownRightIcon : ArrowRightIcon;
   return (
     <span
       className={cn(
         "inline-flex items-center gap-0.5 font-medium tabular-nums",
-        value > 0 && "text-orange-400",
-        value < 0 && "text-sky-400",
+        value > 0 && "text-warning",
+        value < 0 && "text-info",
         value === 0 && "text-muted-foreground"
       )}
     >
-      <AnimatedIcon icon={icon} size={14} />
+      <Icon className="size-3.5" aria-hidden="true" />
       {formatPercent(value)}
     </span>
   );

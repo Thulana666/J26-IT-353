@@ -153,7 +153,8 @@ router.get("/compliance", async (req, res) => {
       .eq("movement_type", "dispatch")
       .gte("created_at", since)
       .order("id");
-    if (warehouseId) query = query.eq("warehouse_id", warehouseId);
+    const scoped = store.warehouseFilter(warehouseId);
+    if (scoped) query = query.eq("warehouse_id", scoped);
     return query;
   });
 

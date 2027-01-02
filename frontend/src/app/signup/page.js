@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function SignupPage() {
   return (
-    <AuthShell>
+    <AuthShell wide>
       <SignupForm />
     </AuthShell>
   );
