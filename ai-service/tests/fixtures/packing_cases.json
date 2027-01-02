@@ -1,0 +1,52 @@
+{
+  "about": "Shared by ai-service/tests/test_packing.py and backend/test/warehouse/dimensions.test.mjs: the Python service and the database must agree. Cartons are [length, width, height, kg, uprightOnly]; shelves are [length, width, height, maxLoadKg, clearance]; stock is [quantity, carton].",
+  "cartons": {
+    "small": [20, 15, 10, 1.2, false],
+    "smallUpright": [20, 15, 10, 1.2, true],
+    "medium": [30, 20, 15, 3.5, false],
+    "coldChain": [40, 30, 30, 6.5, true],
+    "bulk": [60, 40, 35, 18, false],
+    "heavy": [20, 15, 10, 12, false],
+    "rod": [90, 10, 10, 2, false],
+    "rodUpright": [10, 10, 90, 2, true],
+    "odd": [33.3, 21.7, 12.1, 2.345, false]
+  },
+  "shelves": {
+    "large": [120, 80, 60, 150, 5],
+    "medium": [90, 60, 50, 100, 5],
+    "cold": [100, 60, 50, 100, 5],
+    "tight": [60, 40, 38, 500, 5]
+  },
+  "cases": [
+    { "name": "empty shelf, limited by weight", "shelf": "large", "carton": "small", "stock": [],
+      "expect": { "missing": [], "stockFits": true, "usedLengthCm": 0, "loadKg": 0, "fitsEmpty": true, "fitsNoClearance": true, "spaceRemaining": 160, "loadRemaining": 125 } },
+    { "name": "all six orientations: 10 cm side along the shelf is best", "shelf": "medium", "carton": "small", "stock": [],
+      "expect": { "missing": [], "spaceRemaining": 81, "loadRemaining": 83 } },
+    { "name": "upright cartons get fewer orientations", "shelf": "medium", "carton": "smallUpright", "stock": [],
+      "expect": { "missing": [], "spaceRemaining": 72, "loadRemaining": 83 } },
+    { "name": "top-up of the same cartons counts them together", "shelf": "large", "carton": "small", "stock": [[70, "small"]],
+      "expect": { "missing": [], "stockFits": true, "usedLengthCm": 60, "loadKg": 84, "spaceRemaining": 90, "loadRemaining": 55 } },
+    { "name": "another carton size takes its own slices", "shelf": "large", "carton": "small", "stock": [[5, "medium"], [10, "small"]],
+      "expect": { "missing": [], "stockFits": true, "usedLengthCm": 30, "loadKg": 29.5, "spaceRemaining": 115, "loadRemaining": 100 } },
+    { "name": "fits only after rotation", "shelf": "medium", "carton": "rod", "stock": [],
+      "expect": { "missing": [], "fitsEmpty": true, "spaceRemaining": 24, "loadRemaining": 50 } },
+    { "name": "the same rod standing upright does not fit", "shelf": "medium", "carton": "rodUpright", "stock": [],
+      "expect": { "missing": [], "fitsEmpty": false, "fitsNoClearance": false, "spaceRemaining": 0, "loadRemaining": 50 } },
+    { "name": "fits only without the clearance", "shelf": "tight", "carton": "bulk", "stock": [],
+      "expect": { "missing": [], "fitsEmpty": false, "fitsNoClearance": true, "spaceRemaining": 0 } },
+    { "name": "weight limit reached before space", "shelf": "cold", "carton": "heavy", "stock": [[5, "heavy"]],
+      "expect": { "missing": [], "loadKg": 60, "loadRemaining": 3 } },
+    { "name": "existing stock is too heavy", "shelf": "cold", "carton": "small", "stock": [[9, "heavy"]],
+      "expect": { "missing": [], "stockFits": false, "loadKg": 108, "loadRemaining": 0 } },
+    { "name": "existing stock is too large", "shelf": "cold", "carton": "small", "stock": [[7, "coldChain"]],
+      "expect": { "missing": [], "stockFits": false, "usedLengthCm": 160, "spaceRemaining": 0 } },
+    { "name": "decimals stay exact", "shelf": "medium", "carton": "odd", "stock": [[3, "odd"]],
+      "expect": { "missing": [], "stockFits": true, "loadKg": 7.035, "loadRemaining": 39 } },
+    { "name": "shelf not measured", "shelf": null, "carton": "small", "stock": [[4, "small"]],
+      "expect": { "missing": ["location"], "stockFits": null, "usedLengthCm": null, "loadKg": 4.8, "spaceRemaining": null, "loadRemaining": null } },
+    { "name": "carton not measured", "shelf": "large", "carton": null, "stock": [[4, "medium"]],
+      "expect": { "missing": ["carton"], "stockFits": true, "usedLengthCm": 15, "loadKg": 14, "spaceRemaining": null, "loadRemaining": null } },
+    { "name": "other stock not measured", "shelf": "large", "carton": "small", "stock": [[50, null], [10, "small"]],
+      "expect": { "missing": ["stock"], "stockFits": true, "loadKg": 12, "spaceRemaining": 150, "loadRemaining": 115 } }
+  ]
+}

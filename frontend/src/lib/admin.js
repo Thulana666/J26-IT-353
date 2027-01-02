@@ -55,6 +55,8 @@ export const AUDIT_ACTIONS = {
   "workspace_mode.changed": "Main Admin switched mode",
   "member.added": "Member added",
   "member.updated": "Member changed",
+  "member.removed": "Member removed",
+  "member.readded": "Member added again",
   "account.status_changed": "Account status changed",
   "setting.changed": "Platform setting changed",
   "inspection.started": "Inspection started",

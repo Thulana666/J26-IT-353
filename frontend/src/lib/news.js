@@ -29,12 +29,15 @@ const first = (value) => (Array.isArray(value) ? value[0] : value);
 export function parseNewsFilters(params = {}) {
   const page = Math.max(1, Math.floor(Number(first(params.page))) || 1);
   const source = first(params.source);
+  const event = first(params.event);
   return {
     q: sanitizeSearch(first(params.q)),
     category: pick(first(params.category), NEWS_CATEGORIES),
     relevance: pick(first(params.relevance), NEWS_RELEVANCE),
     source: /^[0-9a-f-]{36}$/i.test(source ?? "") ? source : null,
     review: pick(first(params.review), ["yes", "no"]),
+    // One detected event's reports (linked from the Events page).
+    event: /^[0-9a-f-]{36}$/i.test(event ?? "") ? event : null,
     page,
   };
 }
@@ -42,7 +45,7 @@ export function parseNewsFilters(params = {}) {
 // Filters as URL params (for pagination links and "clear" checks); page excluded.
 export function filterParams(filters) {
   const out = {};
-  for (const key of ["q", "category", "relevance", "source", "review"]) if (filters[key]) out[key] = filters[key];
+  for (const key of ["q", "category", "relevance", "source", "review", "event"]) if (filters[key]) out[key] = filters[key];
   return out;
 }
 
@@ -69,6 +72,7 @@ export function applyNewsQuery(query, filters, pageSize = NEWS_PER_PAGE) {
   if (filters.source) query = query.eq("data_source_id", filters.source);
   if (filters.review === "yes") query = query.eq("needs_review", true);
   if (filters.review === "no") query = query.eq("needs_review", false);
+  if (filters.event) query = query.eq("event_id", filters.event);
 
   // Newest first. Articles without a publish date go at the end.
   const from = (filters.page - 1) * pageSize;

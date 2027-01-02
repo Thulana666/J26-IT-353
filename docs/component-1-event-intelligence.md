@@ -138,3 +138,31 @@ down, no model loaded) leaves articles pending for the next run.
 unset means off. It only runs while the backend process (and the AI service)
 are running, and job history is kept in memory (it resets on restart). The
 Recent News page reads "Last collected / Last analysed" from the database.
+
+## Event Overview (`/dashboard/medicine-impact`)
+
+A large district map, a list of medicines that may rise in demand (with the events behind each and the number of districts), and the
+affected districts with their events and a link to the newest report. Opening a district, in the list or on the map, adds its
+medicines and what the reports say. `getEventOverview()`
+(`frontend/src/lib/data.js`) reads the last year of processed articles with direct Sri Lankan relevance and their events. The
+logic is in `frontend/src/lib/event-intel.js`, the UI in `frontend/src/components/event-intel/`.
+
+- **Events:** pipeline events with the same disease or hazard are shown as one event, ordered by number of reports, then newest
+  report. All events are shown first; choosing one limits the map and the list to it. The pipeline has no impact score, severity
+  rating or event ranking, so the order says how much is reported, not how severe an event is. Severity and source alert levels are shown only when stored.
+- **Affected districts:** the pipeline stores every district an article names, which includes embassies, workshops and offices. A
+  district counts as affected only when a sentence of the report links it to the event (`findEvidence`: word lists for diseases and
+  for hazards, and a list of other reasons to name a place). That sentence is shown as the reason. The word lists were checked by
+  reading the stored reports of one year, not measured with precision and recall, so single districts can be wrong.
+- **Map colour:** for one event, the number of reports that say the district is affected (1, 2 to 4, 5 to 9, 10 or more). For all
+  events, how many different events the district has, so unlike events are not merged into one impact value. Never a number of patients.
+- **District order:** most reports first, then published case share, then number of events.
+- **Not on the map:** reports without a district colour nothing. Warnings are named as warnings, not as damage.
+- **Published case shares:** read from the wording of the National Dengue Control Unit's weekly updates and shown as reported figures.
+- **Medicine categories:** rows in `event_medicine_impacts` when an event has them, otherwise the fixed reference list in
+  `frontend/src/lib/event-medicine-map.js`, which a pharmacist should review. The page says that these are possible needs and that
+  no forecast or confirmed demand change exists yet.
+- **Boundaries:** `frontend/src/lib/geo/sri-lanka-districts.json`, built by `frontend/scripts/build-district-geojson.mjs` from
+  geoBoundaries (OpenStreetMap, ODbL 1.0). The attribution on the page must stay.
+
+Tests: `node --test src/lib/event-intel.test.mjs` in `frontend/`.

@@ -6,6 +6,7 @@ const { HttpError, unwrap } = require("../errors");
 const { rules, validate, fieldError, toColumns } = require("../validation");
 const { requireWarehouseManager } = require("../auth");
 const { toWarehouse } = require("../mappers");
+const { PHYSICAL_VALIDATION } = require("../constants");
 const { assertThresholds, DEFAULT_THRESHOLDS } = require("../expiry");
 
 const router = express.Router();
@@ -19,6 +20,7 @@ const COLUMNS = {
   nearExpiryDays: "near_expiry_days",
   criticalExpiryDays: "critical_expiry_days",
   isActive: "is_active",
+  physicalValidation: "physical_validation",
 };
 
 function warehouseSchema(creating) {
@@ -30,6 +32,7 @@ function warehouseSchema(creating) {
     nearExpiryDays: rules.int({ min: 2, max: 3650 }),
     criticalExpiryDays: rules.int({ min: 1, max: 3650 }),
     isActive: rules.bool(),
+    physicalValidation: rules.oneOf(PHYSICAL_VALIDATION),
   };
 }
 
@@ -69,10 +72,23 @@ router.patch("/:id", requireWarehouseManager, async (req, res) => {
     nearExpiryDays: values.nearExpiryDays ?? current.nearExpiryDays,
     criticalExpiryDays: values.criticalExpiryDays ?? current.criticalExpiryDays,
   });
+  if (values.physicalValidation === current.physicalValidation) {
+    delete values.physicalValidation;
+    if (Object.keys(values).length === 0) return res.json({ warehouse: current });
+  }
   const row = unwrap(
     await supabase.from("warehouses").update(toColumns(values, COLUMNS)).eq("id", id).select(store.WAREHOUSE_SELECT).single()
   );
-  res.json({ warehouse: toWarehouse(row) });
+  const warehouse = toWarehouse(row);
+  if (warehouse.physicalValidation !== current.physicalValidation) {
+    await store.audit(req, {
+      action: "warehouse.physical_validation_updated",
+      entityType: "warehouse",
+      entityId: id,
+      details: { code: warehouse.code, before: current.physicalValidation, after: warehouse.physicalValidation },
+    });
+  }
+  res.json({ warehouse });
 });
 
 module.exports = router;

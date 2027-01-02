@@ -13,13 +13,20 @@ behind the same interface.
      - controlled medicines only in secure zones
      - quarantined, recalled or expired batches only in quarantine zones,
        and active batches never in them
-     - enough free capacity for the whole quantity
+     - enough free logical capacity (units) for the whole quantity
+     - the cartons physically fit: size in a permitted orientation, clearance,
+       shelf space next to the stock already there, and load limit (packing.py)
+   Medicines or locations without measurements cannot be checked. They are
+   labelled "not_validated" and listed after the checked ones, or rejected when
+   the warehouse requires measurements.
 2. Every remaining location gets four factor scores in [0, 1]:
      expiry_accessibility  short-dated stock in easy-to-reach locations near
                            dispatch, long-dated stock deeper in the rack
                            (supports FEFO picking)
      capacity_fit          best fit: prefer locations the batch fills well,
-                           keeping large free locations for large batches
+                           keeping large free locations for large batches. Free
+                           room is the smallest of the units, shelf space and
+                           load still available
      consolidation         keep a medicine together, avoid mixing medicines
                            in one location (picking errors)
      zone_efficiency       don't use scarce secure storage for non-controlled stock
@@ -31,8 +38,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
+from .packing import Carton, Fit, Shelf, StoredCartons, location_fit
+
 ALGORITHM_NAME = "weighted-multi-criteria"
-ALGORITHM_VERSION = "1.0"
+ALGORITHM_VERSION = "2.0"
 
 DEFAULT_WEIGHTS = {
     "expiry_accessibility": 0.40,
@@ -48,6 +57,16 @@ ACCESSIBILITY_SCORE = {"high": 1.0, "medium": 0.6, "low": 0.2}
 URGENCY_HORIZON_DAYS = 365
 
 QUARANTINE_STATUSES = ("quarantined", "recalled")
+
+# Rejections that a smaller quantity could avoid.
+AMOUNT_VIOLATIONS = {"capacity", "space", "weight"}
+MAX_SPLIT_SUGGESTIONS = 10
+
+MISSING_LABELS = {
+    "location": "the shelf has no measurements",
+    "carton": "this medicine has no carton measurements",
+    "stock": "other stock on the shelf has no carton measurements",
+}
 
 
 @dataclass(frozen=True)
@@ -65,6 +84,7 @@ class BatchInput:
     status: str = "active"
     batch_id: str | None = None
     medicine_id: str | None = None
+    carton: Carton | None = None
 
 
 @dataclass(frozen=True)
@@ -86,6 +106,8 @@ class LocationInput:
     same_medicine_units: int = 0
     other_medicine_units: int = 0
     same_medicine_in_rack: bool = False
+    shelf: Shelf | None = None
+    stored: tuple[StoredCartons, ...] = ()
 
     @property
     def available_units(self) -> int:
@@ -98,6 +120,9 @@ class Candidate:
     score: float
     factors: dict[str, float]
     reasons: list[str]
+    fit: Fit
+    # Units the location can still take: the tightest of units, space and load.
+    room: int
     rank: int = 0
 
 
@@ -106,6 +131,13 @@ class Rejection:
     location: LocationInput
     # (code, message) pairs, e.g. ("capacity", "Only 10 unit(s) free; 40 needed").
     violations: list[tuple[str, str]]
+
+
+@dataclass(frozen=True)
+class SplitSuggestion:
+    location: LocationInput
+    units: int
+    max_units: int
 
 
 @dataclass
@@ -117,6 +149,8 @@ class Recommendation:
     weights: dict[str, float]
     ranked: list[Candidate] = field(default_factory=list)
     rejected: list[Rejection] = field(default_factory=list)
+    # For a manual split when no single location takes the whole quantity.
+    split: list[SplitSuggestion] = field(default_factory=list)
     message: str | None = None
 
 
@@ -157,8 +191,44 @@ def normalize_weights(weights: dict[str, float] | None) -> dict[str, float]:
     return {name: value / total for name, value in merged.items()}
 
 
+def room_for(location: LocationInput, fit: Fit) -> int:
+    """Units the location can still take: the tightest of units, space and load."""
+    limits = [location.available_units, fit.space_remaining, fit.load_remaining]
+    return max(min(limit for limit in limits if limit is not None), 0)
+
+
+def missing_text(fit: Fit) -> str:
+    return " and ".join(MISSING_LABELS[item] for item in fit.missing)
+
+
+def physical_violations(batch: BatchInput, fit: Fit, require_measurements: bool) -> list[tuple[str, str]]:
+    violations = []
+    if fit.space_remaining is not None:
+        size = batch.carton.describe()
+        if not fit.fits_empty:
+            if fit.fits_no_clearance:
+                violations.append(("clearance", f"Carton ({size}) only fits without the required clearance"))
+            else:
+                upright = " while kept upright" if batch.carton.upright_only else ""
+                violations.append(("carton_size", f"Carton ({size}) does not fit in any permitted orientation{upright}"))
+        elif fit.space_remaining < batch.quantity:
+            violations.append((
+                "space",
+                f"Shelf space for only {fit.space_remaining} more carton(s) of {size}; {batch.quantity} needed",
+            ))
+        if fit.load_remaining < batch.quantity:
+            violations.append((
+                "weight",
+                f"Load limit allows only {fit.load_remaining} more carton(s) of {batch.carton.weight_kg:g} kg; "
+                f"{batch.quantity} needed",
+            ))
+    if fit.missing and require_measurements:
+        violations.append(("not_measured", f"Cannot be physically checked: {missing_text(fit)}"))
+    return violations
+
+
 def hard_constraint_violations(
-    batch: BatchInput, location: LocationInput, quarantine: bool
+    batch: BatchInput, location: LocationInput, quarantine: bool, fit: Fit, require_measurements: bool = False
 ) -> list[tuple[str, str]]:
     violations = []
     if not location.is_active:
@@ -179,7 +249,7 @@ def hard_constraint_violations(
             "capacity",
             f"Only {max(location.available_units, 0)} unit(s) free; {batch.quantity} needed",
         ))
-    return violations
+    return violations + physical_violations(batch, fit, require_measurements)
 
 
 def accessibility_score(location: LocationInput, max_distance: float) -> float:
@@ -204,6 +274,7 @@ def consolidation_score(location: LocationInput) -> tuple[float, str]:
 def _score(
     batch: BatchInput,
     location: LocationInput,
+    fit: Fit,
     batch_urgency: float,
     days_to_expiry: int,
     max_distance: float,
@@ -211,9 +282,10 @@ def _score(
 ) -> Candidate:
     access = accessibility_score(location, max_distance)
     consolidation, consolidation_reason = consolidation_score(location)
+    room = room_for(location, fit)
     factors = {
         "expiry_accessibility": 1.0 - abs(batch_urgency - access),
-        "capacity_fit": batch.quantity / location.available_units,
+        "capacity_fit": batch.quantity / room,
         "consolidation": consolidation,
         # Secure storage is scarce; secure quarantine areas are normal.
         "zone_efficiency": 0.0
@@ -234,21 +306,41 @@ def _score(
             f"Expiry urgency {batch_urgency:.2f} vs accessibility {access:.2f} "
             f"({location.accessibility}, {location.distance_to_dispatch_m:g} m from dispatch)"
         )
-    left = location.available_units - batch.quantity
+    if room == location.available_units:
+        limit = ""
+    else:
+        limit = ", limited by the load" if fit.load_remaining == room else ", limited by the shelf space"
     reasons = [
         expiry_reason,
-        f"Uses {factors['capacity_fit']:.0%} of the free space ({left} unit(s) left afterwards)",
+        f"Uses {factors['capacity_fit']:.0%} of the free space "
+        f"(room for {room - batch.quantity} more unit(s) afterwards{limit})",
         consolidation_reason,
     ]
     if factors["zone_efficiency"] == 0.0:
         reasons.append("Uses scarce secure-zone space for a non-controlled medicine")
+    if fit.missing:
+        reasons.append(f"Not physically checked: {missing_text(fit)}")
 
     return Candidate(
         location=location,
         score=round(score, 1),
         factors={name: round(value, 3) for name, value in factors.items()},
         reasons=reasons,
+        fit=fit,
+        room=room,
     )
+
+
+def suggest_split(quantity: int, options: list[tuple[LocationInput, int]]) -> list[SplitSuggestion]:
+    """Fewest locations that together take the quantity, fullest use first."""
+    suggestions = []
+    left = quantity
+    for location, room in sorted(options, key=lambda o: (-o[1], o[0].distance_to_dispatch_m, o[0].code)):
+        if left <= 0 or len(suggestions) == MAX_SPLIT_SUGGESTIONS:
+            break
+        suggestions.append(SplitSuggestion(location, min(room, left), room))
+        left -= room
+    return suggestions
 
 
 def recommend(
@@ -257,6 +349,7 @@ def recommend(
     today: date,
     thresholds: Thresholds = Thresholds(),
     weights: dict[str, float] | None = None,
+    require_measurements: bool = False,
 ) -> Recommendation:
     """Ranks every feasible location (best first) and lists the rejected ones."""
     normalized = normalize_weights(weights)
@@ -264,36 +357,44 @@ def recommend(
     batch_urgency = urgency(days_to_expiry, thresholds)
     quarantine = requires_quarantine(batch, today)
 
-    feasible: list[LocationInput] = []
+    feasible: list[tuple[LocationInput, Fit]] = []
     rejected: list[Rejection] = []
+    split_options: list[tuple[LocationInput, int]] = []
     for location in locations:
-        violations = hard_constraint_violations(batch, location, quarantine)
-        if violations:
-            rejected.append(Rejection(location, violations))
-        else:
-            feasible.append(location)
+        fit = location_fit(location.shelf, location.stored, batch.carton)
+        violations = hard_constraint_violations(batch, location, quarantine, fit, require_measurements)
+        if not violations:
+            feasible.append((location, fit))
+            continue
+        rejected.append(Rejection(location, violations))
+        room = room_for(location, fit)
+        if room > 0 and {code for code, _ in violations} <= AMOUNT_VIOLATIONS:
+            split_options.append((location, room))
 
-    max_distance = max((loc.distance_to_dispatch_m for loc in feasible), default=0.0)
+    max_distance = max((loc.distance_to_dispatch_m for loc, _ in feasible), default=0.0)
     ranked = [
-        _score(batch, location, batch_urgency, days_to_expiry, max_distance, normalized)
-        for location in feasible
+        _score(batch, location, fit, batch_urgency, days_to_expiry, max_distance, normalized)
+        for location, fit in feasible
     ]
-    ranked.sort(key=lambda c: (-c.score, c.location.distance_to_dispatch_m, c.location.code))
+    # Physically checked locations first; an unchecked one is never preferred to them.
+    ranked.sort(
+        key=lambda c: (not c.fit.is_validated, -c.score, c.location.distance_to_dispatch_m, c.location.code)
+    )
     for index, candidate in enumerate(ranked, start=1):
         candidate.rank = index
 
     message = None
+    split: list[SplitSuggestion] = []
     if not ranked:
-        # Locations that would fit apart from their free space.
-        only_capacity = [
-            r.location for r in rejected if {code for code, _ in r.violations} == {"capacity"}
-        ]
-        if only_capacity:
-            largest = max(loc.available_units for loc in only_capacity)
+        if split_options:
+            split = suggest_split(batch.quantity, split_options)
             message = (
                 f"No single compatible location can hold {batch.quantity} unit(s); the largest has "
-                f"{largest} free. Split the batch across locations."
+                f"{split[0].max_units} free. Split the batch across locations."
             )
+            total = sum(room for _, room in split_options)
+            if total < batch.quantity:
+                message += f" All compatible locations together have room for {total}."
         else:
             message = "No compatible location in this warehouse (see the rejected locations)."
 
@@ -305,5 +406,6 @@ def recommend(
         weights={name: round(value, 4) for name, value in normalized.items()},
         ranked=ranked,
         rejected=rejected,
+        split=split,
         message=message,
     )

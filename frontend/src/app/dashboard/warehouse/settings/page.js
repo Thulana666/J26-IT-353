@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getNavItem } from "@/lib/navigation";
 import { warehouseApi } from "@/lib/warehouse/api";
 import { STORAGE_LABELS, medicineLabel } from "@/lib/warehouse/format";
@@ -14,7 +15,9 @@ import {
 } from "@/app/dashboard/warehouse/config-actions";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ActionForm } from "@/components/warehouse/action-form";
-import { SelectField, TextField } from "@/components/warehouse/fields";
+import { CartonFields, ShelfFields } from "@/components/warehouse/dimension-fields";
+import { DimensionLibraryTable, NewLibraryItemForm } from "@/components/warehouse/dimension-library";
+import { Checkbox, SelectField, TextField } from "@/components/warehouse/fields";
 import { LoadError } from "@/components/warehouse/load-error";
 import { PrintLabelButton } from "@/components/warehouse/print-label-button";
 import { Button } from "@/components/ui/button";
@@ -24,6 +27,11 @@ import styles from "@/components/warehouse/warehouse.module.css";
 
 const page = getNavItem("/dashboard/warehouse/settings");
 
+const PATH = "/dashboard/warehouse/settings";
+const VALIDATION_OPTIONS = [
+  { value: "standard", label: "Allow, and show as not checked" },
+  { value: "strict", label: "Refuse: only store what can be checked" },
+];
 const STORAGE_OPTIONS = Object.entries(STORAGE_LABELS).map(([value, label]) => ({ value, label }));
 const ACTIVE_OPTIONS = [
   { value: "true", label: "Active" },
@@ -39,17 +47,8 @@ export const metadata = {
   title: "Warehouse configuration | PharmaTwin",
 };
 
-function Checkbox({ name, label, defaultChecked = false }) {
-  return (
-    <label className={styles.checkboxRow}>
-      <input type="checkbox" name={name} defaultChecked={defaultChecked} />
-      {label}
-    </label>
-  );
-}
-
 export default async function WarehouseSettingsPage({ searchParams }) {
-  const { label: labelLocationId } = await searchParams;
+  const { label: labelLocationId, tab, duplicate } = await searchParams;
   const { isAdmin } = await getViewer();
   if (!isAdmin) {
     return (
@@ -60,10 +59,12 @@ export default async function WarehouseSettingsPage({ searchParams }) {
     );
   }
 
-  const [[storage, storageError], [medicineData], [categoryData], [label]] = await Promise.all([
+  const [[storage, storageError], [medicineData], [categoryData], [profileData], [presetData, presetError], [label]] = await Promise.all([
     safe(warehouseApi("/warehouse/storage")),
     safe(warehouseApi("/medicines")),
     safe(warehouseApi("/medicines/categories")),
+    safe(warehouseApi("/medicines/carton-profiles")),
+    safe(warehouseApi("/warehouse/storage/presets")),
     labelLocationId ? safe(warehouseApi(`/warehouse/storage/locations/${labelLocationId}/label`)) : [null, null],
   ]);
   if (storageError) {
@@ -80,15 +81,18 @@ export default async function WarehouseSettingsPage({ searchParams }) {
   const racks = zones.flatMap((z) => z.racks.map((r) => ({ ...r, zoneCode: z.code, warehouseCode: z.warehouseCode })));
   const locations = racks.flatMap((r) => r.locations.map((l) => ({ ...l, rackCode: r.code })));
   const medicines = medicineData?.medicines ?? [];
+  const profiles = profileData?.profiles ?? [];
+  const presets = presetData?.presets ?? [];
 
   return (
     <>
       <PageHeader title="Warehouse configuration" description={page.description} mock={false} />
 
-      <Tabs defaultValue="storage" className="gap-4">
+      <Tabs defaultValue={["medicines", "presets"].includes(tab) ? tab : "storage"} className="gap-4">
         <div className="overflow-x-auto border-b">
           <TabsList variant="line">
             <TabsTrigger value="storage">Warehouses and storage</TabsTrigger>
+            <TabsTrigger value="presets">Storage Dimension Presets</TabsTrigger>
             <TabsTrigger value="medicines">Medicines</TabsTrigger>
           </TabsList>
         </div>
@@ -108,6 +112,14 @@ export default async function WarehouseSettingsPage({ searchParams }) {
                     <div className={styles.formGrid}>
                       <TextField id={`wh-name-${w.id}`} name="name" label="Name" required defaultValue={w.name} />
                       <TextField id={`wh-address-${w.id}`} name="address" label="Address" defaultValue={w.address ?? ""} />
+                      <SelectField
+                        id={`wh-physical-${w.id}`}
+                        name="physicalValidation"
+                        label="Locations or cartons without measurements"
+                        full
+                        defaultValue={w.physicalValidation}
+                        options={VALIDATION_OPTIONS}
+                      />
                       <Checkbox name="isActive" label="Active" defaultChecked={w.isActive} />
                     </div>
                   </ActionForm>
@@ -167,6 +179,7 @@ export default async function WarehouseSettingsPage({ searchParams }) {
                     <TextField id="loc-level" name="level" label="Shelf level" type="number" min="1" max="20" defaultValue="1" />
                     <TextField id="loc-capacity" name="capacityUnits" label="Capacity (units)" type="number" min="1" required />
                     <SelectField id="loc-access" name="accessibility" label="Accessibility" defaultValue="medium" options={ACCESS_OPTIONS} />
+                    <ShelfFields idPrefix="loc" presets={presets.filter((p) => p.isActive)} />
                   </div>
                 </ActionForm>
               </CardContent>
@@ -175,7 +188,14 @@ export default async function WarehouseSettingsPage({ searchParams }) {
             <Card>
               <CardHeader>
                 <CardTitle>Edit a location</CardTitle>
-                <CardDescription>Capacity cannot go below what the location holds. Inactive locations receive no stock.</CardDescription>
+                <CardDescription>
+                  Capacity cannot go below what the location holds. Inactive locations receive no stock. To change its
+                  measurements, open the location from the{" "}
+                  <Link href="/dashboard/warehouse/storage" className={styles.link}>
+                    storage map
+                  </Link>
+                  .
+                </CardDescription>
               </CardHeader>
               <CardContent className={styles.stack}>
                 <ActionForm action={updateLocationAction} submitLabel="Save location" resetOnSuccess={false}>
@@ -219,6 +239,47 @@ export default async function WarehouseSettingsPage({ searchParams }) {
           </div>
         </TabsContent>
 
+        <TabsContent value="presets">
+          <div className={styles.stack}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Storage Dimension Presets</CardTitle>
+                <CardDescription>
+                  Suggested shelf sizes for setting up locations. Taking a preset is not a measurement: check each shelf on
+                  site and mark the location as verified. Select a row to edit it.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {presetError ? (
+                  <LoadError message={presetError} />
+                ) : (
+                  <DimensionLibraryTable
+                    kind="shelf"
+                    items={presets}
+                    usedBy={(preset) => locations.filter((l) => l.shelf?.presetId === preset.id).length}
+                    usedLabel="Locations"
+                    duplicateHref={(preset) => `${PATH}?tab=presets&duplicate=${preset.id}`}
+                    canEdit
+                  />
+                )}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>New preset</CardTitle>
+                <CardDescription>Usable space inside the shelf and the load it may carry.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <NewLibraryItemForm
+                  kind="shelf"
+                  template={presets.find((p) => p.id === duplicate) ?? null}
+                  clearHref={`${PATH}?tab=presets`}
+                />
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
         <TabsContent value="medicines">
           <div className={styles.columns}>
             <Card>
@@ -246,6 +307,7 @@ export default async function WarehouseSettingsPage({ searchParams }) {
                     />
                     <SelectField id="med-storage" name="storageCondition" label="Storage condition" options={STORAGE_OPTIONS} />
                     <Checkbox name="isControlled" label="Controlled medicine (secure storage)" />
+                    <CartonFields idPrefix="med" profiles={profiles.filter((p) => p.isActive)} />
                   </div>
                 </ActionForm>
               </CardContent>
@@ -254,7 +316,13 @@ export default async function WarehouseSettingsPage({ searchParams }) {
             <Card>
               <CardHeader>
                 <CardTitle>Edit a medicine</CardTitle>
-                <CardDescription>Inactive medicines cannot be ordered or registered as new batches.</CardDescription>
+                <CardDescription>
+                  Inactive medicines cannot be ordered or registered as new batches. Carton sizes are changed under{" "}
+                  <Link href="/dashboard/warehouse/carton-profiles" className={styles.link}>
+                    Carton Dimension Profiles
+                  </Link>
+                  .
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <ActionForm action={updateMedicineAction} submitLabel="Save medicine" resetOnSuccess={false}>

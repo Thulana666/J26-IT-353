@@ -88,46 +88,22 @@ export const dashboardNav = [
     description: "Global event analysis and medicine demand forecasting for Sri Lanka.",
     items: [
       {
-        title: "Overview",
-        href: "/dashboard/medicine-impact",
-        icon: "chart-column-increasing",
-        description: "Global event analysis and medicine demand overview for Sri Lanka.",
-      },
-      {
         title: "Events",
-        href: "/dashboard/medicine-impact/events",
+        href: "/dashboard/medicine-impact",
         icon: "earth",
-        description: "Local and global events that may affect medicine demand.",
-      },
-      {
-        title: "Recent News",
-        href: "/dashboard/medicine-impact/news",
-        icon: "badge-alert",
-        description: "Analysed news that may affect Sri Lankan pharmaceutical supply or demand, newest first.",
-      },
-      {
-        title: "Articles / Sources",
-        href: "/dashboard/medicine-impact/articles",
-        icon: "file-text",
-        description: "News articles and reports linked to tracked events.",
-      },
-      {
-        title: "Impact Analysis",
-        href: "/dashboard/medicine-impact/analysis",
-        icon: "chart-bar-increasing",
-        description: "Medicines expected to be affected by current events.",
+        description: "Where events are reported in Sri Lanka, and which medicines they may raise demand for.",
       },
       {
         title: "Demand",
         href: "/dashboard/medicine-impact/demand",
-        icon: "activity",
-        description: "Recent medicine demand compared with the usual baseline.",
+        icon: "trending-up",
+        description: "Recorded medicine sales and expected demand for the next 7, 14 and 30 days.",
       },
       {
-        title: "Forecasts",
-        href: "/dashboard/medicine-impact/forecasts",
-        icon: "trending-up",
-        description: "Projected medicine demand for the coming weeks.",
+        title: "News and sources",
+        href: "/dashboard/medicine-impact/news",
+        icon: "badge-alert",
+        description: "Analysed news, the events grouped from it, and every collected article.",
       },
     ],
   },
@@ -264,6 +240,14 @@ export const dashboardNav = [
         // Editing is for the warehouse's managers; the page says so to staff.
         roles: WAREHOUSE_ROLES,
         description: "Warehouses, zones, racks, storage locations and medicines.",
+      },
+      {
+        title: "Carton Dimension Profiles",
+        href: "/dashboard/warehouse/carton-profiles",
+        icon: "settings",
+        // Editing is for the warehouse's managers, as above.
+        roles: WAREHOUSE_ROLES,
+        description: "Shipping carton sizes and the carton of each medicine, used to check what fits on a shelf.",
       },
       {
         title: "Staff",

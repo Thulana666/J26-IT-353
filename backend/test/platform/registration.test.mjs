@@ -179,6 +179,7 @@ describe("organization managers manage their members", () => {
 
   test("a warehouse manager adds a driver, who reads none of the warehouse's stock", async () => {
     const driver = await signUp("driver@test.local", { full_name: "New Driver" });
+    U.driver = driver;
     await asUser(U.warehouseManager, () => db.query("select public.org_add_member('driver@test.local', 'delivery_operator')"));
     const a = await access(driver);
     assert.deepEqual([a.state, a.membership.role, a.membership.roleLabel, a.organization.type], ["active", "delivery_operator", "Driver", "warehouse"]);
@@ -191,6 +192,52 @@ describe("organization managers manage their members", () => {
     await asUser(U.pharmacyManager, () =>
       assert.rejects(db.query("select public.org_add_member('staff2@test.local', 'delivery_operator')"), /does not belong to this organization type/)
     );
+  });
+
+  test("a manager removes a member: access ends, the row and audit stay; not themselves, not another organization's", async () => {
+    const self = (await one("select id from organization_memberships where user_id = $1", [U.pharmacyManager])).id;
+    await asUser(U.warehouseManager, () => assert.rejects(db.query("select public.org_remove_member($1)", [U.staffMembership]), /Member not found/));
+    await asUser(U.staff, () => denied(db.query("select public.org_remove_member($1)", [self])));
+    await asUser(U.pharmacyManager, async () => {
+      await assert.rejects(db.query("select public.org_remove_member($1)", [self]), /remove yourself/);
+      await db.query("select public.org_remove_member($1)", [U.staffMembership]);
+      await assert.rejects(db.query("select public.org_remove_member($1)", [U.staffMembership]), /already removed/);
+    });
+    const row = await one("select status from organization_memberships where id = $1", [U.staffMembership]);
+    assert.equal(row.status, "deactivated");
+    assert.equal((await access(U.staff)).state, "membership_deactivated");
+    await asUser(U.staff, async () => {
+      assert.equal((await one("select public.is_org_member($1) m", [U.pharmacyOrg])).m, false);
+      assert.equal((await one("select count(*)::int c from pharmacy_inventory")).c, 0);
+    });
+    const entry = await one("select details from audit_logs where action = 'member.removed' and entity_id = $1", [U.staffMembership]);
+    assert.equal(entry.details.userId, U.staff);
+  });
+
+  test("a removed member can be added again, here or by another organization", async () => {
+    const again = await asUser(U.pharmacyManager, () => one("select public.org_add_member('staff@test.local', 'pharmacy_staff') id"));
+    assert.equal(again.id, U.staffMembership);
+    const a = await access(U.staff);
+    assert.deepEqual([a.state, a.membership.role], ["active", "pharmacy_staff"]);
+    assert.ok(await one("select 1 from audit_logs where action = 'member.readded' and entity_id = $1", [U.staffMembership]));
+
+    await asUser(U.pharmacyManager, () => db.query("select public.org_remove_member($1)", [U.staffMembership]));
+    await asUser(U.warehouseManager, () => db.query("select public.org_add_member('staff@test.local', 'warehouse_staff')"));
+    const w = await access(U.staff);
+    assert.deepEqual([w.state, w.organization.id], ["active", U.warehouseOrg]);
+  });
+
+  test("removing a driver unlinks their account from the warehouse's driver records", async () => {
+    const record = await one(
+      "insert into cold_chain_drivers (full_name, phone, licence_number, licence_expiry, organization_id, profile_id) values ('New Driver', '+94 77 123 4567', 'RM-DRV-1', '2030-01-01', $1, $2) returning id",
+      [U.warehouseOrg, U.driver]
+    );
+    const membership = (await one("select id from organization_memberships where user_id = $1", [U.driver])).id;
+    await asUser(U.warehouseManager, () => db.query("select public.org_remove_member($1)", [membership]));
+    assert.equal((await one("select profile_id from cold_chain_drivers where id = $1", [record.id])).profile_id, null);
+    assert.equal((await access(U.driver)).state, "membership_deactivated");
+    const entry = await one("select details from audit_logs where action = 'member.removed' and entity_id = $1", [membership]);
+    assert.equal(entry.details.driverRecordsUnlinked, 1);
   });
 
   test("members of a pending organization's manager cannot be managed until approval", async () => {

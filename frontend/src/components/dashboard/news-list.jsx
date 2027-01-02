@@ -125,7 +125,7 @@ function NewsRow({ item, now }) {
               {item.event && (
                 <>
                   <span className="text-muted-foreground">·</span>
-                  <Link href="/dashboard/medicine-impact/events"
+                  <Link href={`/dashboard/medicine-impact/news?event=${item.event.id}`}
                     className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground hover:underline">
                     <Network className="size-3.5" />
                     {item.event.title}

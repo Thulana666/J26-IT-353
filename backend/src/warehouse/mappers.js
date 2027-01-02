@@ -1,5 +1,7 @@
 // Database rows (snake_case) -> API objects (camelCase).
 
+const { toCarton, toShelf } = require("./dimensions");
+
 const toNumber = (value) => (value == null ? null : Number(value));
 
 function toMedicine(row) {
@@ -14,6 +16,7 @@ function toMedicine(row) {
     storageCondition: row.storage_condition,
     isControlled: row.is_controlled,
     isActive: row.is_active,
+    carton: toCarton(row),
   };
 }
 
@@ -26,6 +29,7 @@ function toWarehouse(row) {
     location: row.location ? { id: row.location.id, name: row.location.name, type: row.location.location_type } : null,
     nearExpiryDays: row.near_expiry_days,
     criticalExpiryDays: row.critical_expiry_days,
+    physicalValidation: row.physical_validation ?? "standard",
     isActive: row.is_active,
     isSample: row.code?.startsWith("SAMPLE") ?? false,
   };
@@ -55,6 +59,7 @@ function toLocation(row) {
     warehouseId: row.warehouse_id,
     warehouseCode: row.warehouse_code,
     warehouseName: row.warehouse_name,
+    shelf: toShelf(row),
   };
 }
 
