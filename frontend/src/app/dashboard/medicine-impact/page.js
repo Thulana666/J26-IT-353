@@ -49,7 +49,7 @@ export default async function EventsPage({ searchParams }) {
         </Suspense>
       ) : (
         <EmptyState title="Events are not available for this account">
-          They are shown to pharmacies, warehouses and the PharmaTwin administrator.
+          They are shown to pharmacies, warehouses and the PharmaTwin platform admin.
         </EmptyState>
       )}
     </>
@@ -98,7 +98,7 @@ async function Workspace({ view, access, days }) {
   if (data.setupNeeded) {
     return (
       <EmptyState title={data.pharmacy ? `The district of ${data.pharmacy.name} is not recorded` : "No pharmacy is linked to your organization"}>
-        Local events need the pharmacy&apos;s district. Ask the PharmaTwin administrator to set it; the page does not guess a location.
+        Local events need the pharmacy&apos;s district. Ask the PharmaTwin platform admin to set it; the page does not guess a location.
       </EmptyState>
     );
   }

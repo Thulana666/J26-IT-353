@@ -7,10 +7,8 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { ActionForm } from "@/components/warehouse/action-form";
 import { SelectField, TextAreaField } from "@/components/warehouse/fields";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { organizationTypeLabel } from "@/lib/access";
 import {
-  MEMBER_STATUS,
   ORGANIZATION_STATUS,
   actorNames,
   auditActionLabel,
@@ -26,7 +24,7 @@ export const metadata = {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Status changes the Main Admin can make from each status (the database
+// Status changes the platform admin can make from each status (the database
 // function checks them again; only a pending registration can be rejected).
 const NEXT_STATUSES = {
   pending: ["active", "rejected"],
@@ -46,8 +44,9 @@ function Detail({ label, children }) {
   );
 }
 
-// One organization for the Main Admin: registration details, status with a
-// reason, members (role and status), and its recent audit entries.
+// One organization for the platform admin: registration details, status with a
+// reason, and its recent audit entries. Its staff are its own admins' business
+// and are not shown (row level security does not return them either).
 export default async function OrganizationPage({ params }) {
   await requirePlatformRole("main_admin");
   const { id } = await params;
@@ -58,22 +57,14 @@ export default async function OrganizationPage({ params }) {
   if (error) return <ErrorState message={error.message} />;
   if (!org) notFound();
 
-  const [{ data: members, error: membersError }, { data: roles }, { data: audit }] = await Promise.all([
-    supabase
-      .from("organization_memberships")
-      .select("id, user_id, role, status, created_at, profile:profiles(full_name, email, status)")
-      .eq("organization_id", id)
-      .order("created_at"),
-    supabase.from("organization_roles").select("role, label").eq("organization_type", org.type).order("sort_order"),
-    supabase
-      .from("audit_logs")
-      .select("id, created_at, actor_id, actor_role, module, action, details")
-      .eq("organization_id", id)
-      .order("created_at", { ascending: false })
-      .limit(20),
-  ]);
+  const { data: audit } = await supabase
+    .from("audit_logs")
+    .select("id, created_at, actor_id, actor_role, module, action, details")
+    .eq("organization_id", id)
+    .neq("entity_type", "organization_membership")
+    .order("created_at", { ascending: false })
+    .limit(20);
   const names = await actorNames(supabase, [org.approved_by, org.status_changed_by, ...(audit ?? []).map((a) => a.actor_id)]);
-  const roleLabel = new Map((roles ?? []).map((r) => [r.role, r.label]));
   const statusOptions = (NEXT_STATUSES[org.status] ?? []).map((value) => ({ value, label: STATUS_ACTIONS[value] }));
 
   return (
@@ -116,7 +107,7 @@ export default async function OrganizationPage({ params }) {
           <CardHeader>
             <CardTitle>Change status</CardTitle>
             <CardDescription>
-              Every status except active needs a reason; the organization&apos;s members see it on their status page. Suspended,
+              Every status except active needs a reason; the organization&apos;s staff see it on their status page. Suspended,
               rejected and deactivated organizations cannot use PharmaTwin.
             </CardDescription>
           </CardHeader>
@@ -129,51 +120,6 @@ export default async function OrganizationPage({ params }) {
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Members</CardTitle>
-          <CardDescription>
-            Who belongs to {org.name}. The organization&apos;s own managers add members and change their roles. To block an account,
-            use{" "}
-            <Link href="/dashboard/admin/users" className="font-medium text-foreground underline-offset-4 hover:underline">
-              Users
-            </Link>
-            .
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {membersError ? (
-            <ErrorState message={membersError.message} />
-          ) : members.length === 0 ? (
-            <EmptyState title="No members" />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Account</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Access</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {members.map((m) => (
-                  <TableRow key={m.id} className="align-top">
-                    <TableCell>
-                      <div className="font-medium">{m.profile?.full_name || m.profile?.email}</div>
-                      <div className="text-xs text-muted-foreground">{m.profile?.email}</div>
-                    </TableCell>
-                    <TableCell>{roleLabel.get(m.role) ?? m.role}</TableCell>
-                    <TableCell>
-                      <MappedStatus map={MEMBER_STATUS} status={m.status} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
 
       <Card>
         <CardHeader>

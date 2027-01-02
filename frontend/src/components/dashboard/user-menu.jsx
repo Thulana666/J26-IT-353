@@ -61,7 +61,7 @@ export function UserMenu({ name, email, role, organization, canManageMembers = f
           <>
             <DropdownMenuItem render={<Link href="/dashboard/organization/members" />}>
               <UsersIcon size={16} aria-hidden="true" />
-              Members
+              Staff
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>

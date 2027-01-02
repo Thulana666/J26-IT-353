@@ -5,10 +5,10 @@
 //   pharmacy staff     shipments to their pharmacy
 //   warehouse staff    shipments from their warehouse; they start monitoring
 //                      when they dispatch (the warehouse hand-off)
-//   warehouse manager  also the warehouse's drivers, trucks and devices, trip
+//   warehouse admin    also the warehouse's drivers, trucks and devices, trip
 //                      allocation and start (the warehouse runs its own
 //                      deliveries)
-//   driver             a warehouse member with the Driver role: the Driver
+//   driver             a warehouse member with the Warehouse driver role: the Driver
 //                      Portal only (routes/driver.js)
 
 const supabase = require("../config/supabase");
@@ -41,7 +41,7 @@ function requireOperator(req, _res, next) {
 
 // Fleet, devices, trip allocation and start: the warehouse's managers.
 function requireCarrierManager(req, _res, next) {
-  if (!isCarrierManager(req.user)) throw refuse(req.user, "Only a warehouse manager can do this");
+  if (!isCarrierManager(req.user)) throw refuse(req.user, "Only a warehouse admin can do this");
   next();
 }
 

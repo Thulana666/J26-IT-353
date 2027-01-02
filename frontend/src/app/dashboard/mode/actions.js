@@ -11,8 +11,8 @@ const HOME = {
   warehouse: "/dashboard/warehouse",
 };
 
-// Main Admin test mode. set_workspace_mode() checks in the database that the
-// caller is the Main Admin, opens the test organization of that type (created
+// platform admin test mode. set_workspace_mode() checks in the database that the
+// caller is the platform admin, opens the test organization of that type (created
 // on first use) and writes the audit log. Returns an error, or redirects.
 export async function setWorkspaceModeAction(mode) {
   if (!Object.hasOwn(HOME, mode)) return { error: "Choose a mode." };

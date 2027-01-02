@@ -44,7 +44,7 @@ export default async function DriversPage() {
     return (
       <>
         <PageHeader title={title} description={description} mock={false} />
-        <LoadError title="Not available for your role" message="Only admins and warehouse staff manage drivers." />
+        <LoadError title="Not available for your role" message="Only a warehouse admin can manage drivers." />
       </>
     );
   }

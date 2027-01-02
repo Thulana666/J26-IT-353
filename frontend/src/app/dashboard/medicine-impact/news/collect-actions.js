@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 export async function refreshArticles() {
   const { profile } = await requireUser();
   if (profile?.role !== "main_admin" || profile?.status !== "active") {
-    return { ok: false, error: "Only admins can collect articles." };
+    return { ok: false, error: "Only the platform admin can collect articles." };
   }
 
   const backendUrl = process.env.BACKEND_URL?.replace(/\/$/, "");
@@ -55,7 +55,7 @@ const summarizeAnalysis = (a) =>
 export async function analyseArticles() {
   const { profile } = await requireUser();
   if (profile?.role !== "main_admin" || profile?.status !== "active") {
-    return { ok: false, error: "Only admins can analyse articles." };
+    return { ok: false, error: "Only the platform admin can analyse articles." };
   }
 
   const backendUrl = process.env.BACKEND_URL?.replace(/\/$/, "");

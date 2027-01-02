@@ -31,7 +31,7 @@ function TypeChoice({ onChoose }) {
     <Card className="w-full">
       <CardHeader>
         <CardTitle className="text-xl">Register your organization</CardTitle>
-        <CardDescription>Choose the kind of organization you run. A PharmaTwin administrator reviews each registration.</CardDescription>
+        <CardDescription>Choose the kind of organization you run. A PharmaTwin platform admin reviews each registration.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         {Object.entries(REGISTRATION_TYPES).map(([type, { title, description }]) => {
@@ -139,8 +139,8 @@ function RegistrationForm({ type, onBack }) {
         <CardTitle className="text-xl">{isJoin ? "Create a staff account" : `Register a ${config.title.toLowerCase()}`}</CardTitle>
         <CardDescription>
           {isJoin
-            ? "After you sign up, your organization's manager adds you to the team with your email address."
-            : "Your organization can use PharmaTwin once an administrator approves the registration. You become its manager."}
+            ? "After you sign up, your organization's admin adds you to the team with your email address."
+            : "Your organization can use PharmaTwin once a platform admin approves the registration. You become its admin."}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -162,7 +162,7 @@ function RegistrationForm({ type, onBack }) {
                     control={control}
                     name="registrationNumber"
                     label={config.registrationLabel}
-                    description="Where applicable. The administrator uses it to verify the registration."
+                    description="Where applicable. The platform admin uses it to verify the registration."
                   />
                 )}
                 <TextField control={control} name="contactPerson" label="Contact person" autoComplete="name" placeholder="Jane Perera" />

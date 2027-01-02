@@ -43,7 +43,7 @@ export default async function TrucksPage() {
     return (
       <>
         <PageHeader title={title} description={description} mock={false} />
-        <LoadError title="Not available for your role" message="Only admins and warehouse staff manage trucks." />
+        <LoadError title="Not available for your role" message="Only a warehouse admin can manage trucks." />
       </>
     );
   }

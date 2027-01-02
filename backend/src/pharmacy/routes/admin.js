@@ -1,10 +1,7 @@
-// /api/pharmacy/admin - shared catalogue administration (Main Admin only).
-// /users and /pharmacies edit the legacy profiles.role and pharmacy records;
-// organizations and members are now managed by registration, organization
-// managers and the Main Admin console.
+// /api/pharmacy/admin - shared catalogue administration (platform admin only).
+// Accounts and roles are not managed here: organization admins manage their
+// own staff (org_add_member, org_update_member, org_remove_member).
 //
-// GET   /users                 all users with role, pharmacy and status
-// PATCH /users/:id             role, pharmacy, status
 // GET   /pharmacies            all pharmacies
 // POST  /pharmacies            create a pharmacy
 // GET   /products              catalogue with pharmacy fields and barcodes
@@ -22,59 +19,6 @@ const { audit } = require("./common");
 
 const router = express.Router();
 router.use(requireMainAdmin);
-
-const ROLES = ["admin", "user", "pharmacy_staff", "warehouse_staff"];
-
-router.get("/users", async (_req, res) => {
-  const rows = unwrap(
-    await supabase.from("profiles").select("id, email, full_name, role, status, pharmacy_id, created_at").order("email")
-  );
-  res.json({
-    users: rows.map((r) => ({
-      id: r.id,
-      email: r.email,
-      fullName: r.full_name,
-      role: r.role,
-      status: r.status,
-      pharmacyId: r.pharmacy_id,
-      createdAt: r.created_at,
-    })),
-  });
-});
-
-const userBody = z
-  .object({
-    role: z.enum(ROLES),
-    status: z.enum(["active", "inactive"]),
-    pharmacyId: nullable(id),
-  })
-  .refine((b) => b.role !== "pharmacy_staff" || b.pharmacyId, { message: "pharmacy staff need a pharmacy", path: ["pharmacyId"] });
-
-router.patch("/users/:id", async (req, res) => {
-  const { id: userId } = parse(z.object({ id }), req.params);
-  const body = parse(userBody, req.body);
-  if (userId === req.user.id && (body.role !== "admin" || body.status !== "active")) {
-    throw new HttpError(409, "You cannot remove your own admin access");
-  }
-  const before = unwrap(await supabase.from("profiles").select("role, status, pharmacy_id").eq("id", userId).maybeSingle());
-  if (!before) throw new HttpError(404, "User not found");
-  const row = unwrap(
-    await supabase
-      .from("profiles")
-      .update({ role: body.role, status: body.status, pharmacy_id: body.pharmacyId ?? null })
-      .eq("id", userId)
-      .select("id, email, role, status, pharmacy_id")
-      .single()
-  );
-  await audit(req, {
-    action: "user.access_updated",
-    entityType: "profile",
-    entityId: userId,
-    pharmacyId: body.pharmacyId ?? before.pharmacy_id ?? null,
-    details: { before, after: { role: row.role, status: row.status, pharmacy_id: row.pharmacy_id } },
-  });
-  res.json({ user: { id: row.id, email: row.email, role: row.role, status: row.status, pharmacyId: row.pharmacy_id } });
-});
 
 router.get("/pharmacies", async (_req, res) => {
   const rows = unwrap(await supabase.from("pharmacies").select(PHARMACY_SELECT).order("name"));

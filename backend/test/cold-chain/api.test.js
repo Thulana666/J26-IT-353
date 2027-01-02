@@ -465,7 +465,7 @@ describe("user routes", () => {
     assert.equal((await asUser("/devices", { method: "POST", body: { deviceCode: "ESP32-002" } })).status, 403);
     userWorld({ role: "warehouse_staff" });
     const device = await asUser("/devices", { method: "POST", body: { deviceCode: "ESP32-002" } });
-    assert.deepEqual([device.status, device.body.error], [403, "Only a warehouse manager can do this"]);
+    assert.deepEqual([device.status, device.body.error], [403, "Only a warehouse admin can do this"]);
     assert.equal((await asUser(`/shipments/${SHIPMENT_ID}/allocate`, { method: "POST", body: {} })).status, 403, "trips are allocated by the warehouse manager");
     userWorld({ role: "user" });
     assert.equal((await asUser(`/shipments/${SHIPMENT_ID}`)).status, 403);

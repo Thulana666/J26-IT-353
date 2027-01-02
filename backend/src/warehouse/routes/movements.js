@@ -48,7 +48,7 @@ router.get("/", async (req, res) => {
 router.post("/", async (req, res) => {
   const input = validateMovementInput(req.body);
   if (ADMIN_ONLY_MOVEMENTS.includes(input.movementType) && !req.user.isManager) {
-    throw new HttpError(403, `Only a warehouse manager can record a ${input.movementType}`);
+    throw new HttpError(403, `Only a warehouse admin can record a ${input.movementType}`);
   }
   const movement = await recordMovement(input, { user: req.user, today: todayISO() });
   res.status(201).json({ movement });

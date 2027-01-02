@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 // Platform settings. set_platform_setting() checks in the database that the
-// caller is the Main Admin (platform owner), validates the value and writes
+// caller is the platform admin, validates the value and writes
 // the audit log.
 export async function setPlatformSettingAction(_state, formData) {
   const key = String(formData.get("key") ?? "");

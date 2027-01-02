@@ -1,4 +1,4 @@
-// Labels and tones for the platform console (the Main Admin, platform owner).
+// Labels and tones for the platform admin's console and the staff page.
 
 export const ORGANIZATION_STATUS = {
   pending: ["Pending approval", "warning"],
@@ -8,19 +8,11 @@ export const ORGANIZATION_STATUS = {
   deactivated: ["Deactivated", "neutral"],
 };
 
-export const ACCOUNT_STATUS = {
-  active: ["Active", "success"],
-  suspended: ["Suspended", "danger"],
-  inactive: ["Inactive", "neutral"],
-};
-
 export const MEMBER_STATUS = {
   active: ["Active", "success"],
   suspended: ["Suspended", "danger"],
   deactivated: ["Removed", "neutral"],
 };
-
-export const PLATFORM_ROLES = { main_admin: "Main Admin" };
 
 export const SETTING_LABELS = {
   registration_requires_approval: "New organizations need approval",
@@ -52,11 +44,11 @@ export const AUDIT_ACTIONS = {
   "organization.status_changed": "Organization status changed",
   "organization.merged": "Delivery organization merged into a warehouse",
   "organization.test_created": "Test organization created",
-  "workspace_mode.changed": "Main Admin switched mode",
-  "member.added": "Member added",
-  "member.updated": "Member changed",
-  "member.removed": "Member removed",
-  "member.readded": "Member added again",
+  "workspace_mode.changed": "Platform admin switched mode",
+  "member.added": "Staff member added",
+  "member.updated": "Staff member changed",
+  "member.removed": "Staff member removed",
+  "member.readded": "Staff member added again",
   "account.status_changed": "Account status changed",
   "setting.changed": "Platform setting changed",
   "inspection.started": "Inspection started",
@@ -89,8 +81,8 @@ export function auditSummary(details) {
   return parts.join("; ");
 }
 
-// Names for a set of user ids, from profiles (the Main Admin may read every
-// profile). Returns a Map id -> "Name (email)".
+// Names for a set of user ids, from the profiles the caller may read. The
+// platform admin reads only their own, so other people are not in the Map.
 export async function actorNames(supabase, ids) {
   const unique = [...new Set(ids.filter(Boolean))];
   if (unique.length === 0) return new Map();

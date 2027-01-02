@@ -54,7 +54,7 @@ export default async function WarehouseSettingsPage({ searchParams }) {
     return (
       <>
         <PageHeader title="Warehouse configuration" description={page.description} mock={false} />
-        <LoadError title="Admins only" message="Ask an admin to change warehouses, storage locations or medicines." />
+        <LoadError title="Warehouse admins only" message="Ask your warehouse admin to change warehouses, storage locations or medicines." />
       </>
     );
   }

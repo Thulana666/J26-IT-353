@@ -56,7 +56,7 @@ const FAQ = [
   ],
   [
     "Can my staff have their own logins?",
-    "Yes. Each person creates an account and your manager adds them on the Members page, as staff, manager or driver.",
+    "Yes. Each person creates an account and your admin adds them on the Staff page, as admin, staff or (in a warehouse) driver.",
   ],
   [
     "Can other organizations see my data?",

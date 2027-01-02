@@ -22,7 +22,7 @@ export const MODES = {
   warehouse: { label: "Warehouse mode", icon: WarehouseIcon },
 };
 
-// Main Admin only: switch between the platform console and the test pharmacy
+// Platform admin only: switch between the platform console and the test pharmacy
 // or test warehouse workspace, without signing in to another account.
 export function ModeSwitcher({ mode = "platform" }) {
   const [isPending, startTransition] = useTransition();

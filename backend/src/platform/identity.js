@@ -13,12 +13,14 @@
 //
 // req.user:
 //   state            see user_access(): only 'active' (organization member) and
-//                    'platform' (the Main Admin, platform owner) may use the API
+//                    'platform' (the platform admin) may use the API
 //   platformRole     'main_admin' | null
 //   organization     { id, name, type, status, pharmacyId, warehouseId } | null
-//   orgRole          pharmacy_manager, pharmacy_staff, warehouse_manager,
-//                    warehouse_staff, delivery_operator (a warehouse's driver)
-//   isManager        manager role in an active organization
+//   orgRole          stored key of the membership role: pharmacy_manager
+//                    (Pharmacy admin), pharmacy_staff, warehouse_manager
+//                    (Warehouse admin), warehouse_staff, delivery_operator
+//                    (Warehouse driver)
+//   isManager        pharmacy admin or warehouse admin of an active organization
 //   isPharmacyStaff  member of an active pharmacy organization (pharmacyId set)
 //   isWarehouseStaff manager or staff of an active warehouse organization
 //                    (warehouseId set); not its drivers
@@ -40,8 +42,8 @@ const supabase = require("../config/supabase");
 const { HttpError, unwrap } = require("../warehouse/errors");
 
 const STATE_MESSAGES = {
-  inactive: "Your account is inactive. Contact the platform administrator.",
-  no_organization: "Your account does not belong to an organization yet. Ask your organization's manager to add you.",
+  inactive: "Your account is inactive. Contact your organization's admin.",
+  no_organization: "Your account does not belong to an organization yet. Ask your organization's admin to add you.",
   pending: "Your organization is waiting for approval.",
   rejected: "Your organization's registration was rejected.",
   suspended: "Your organization is suspended.",

@@ -68,7 +68,7 @@ describe("switching mode", () => {
     } finally {
       await db.exec("reset role");
       await db.exec("revoke update on public.profiles from service_role");
-      await db.exec("grant update (role, status, pharmacy_id, full_name) on public.profiles to service_role");
+      await db.exec("grant update (full_name) on public.profiles to service_role");
     }
     await asUser(U.owner, () => denied(db.query("select public.ensure_test_organization('pharmacy')")));
   });

@@ -41,7 +41,7 @@ async function requireAdmin() {
 // Generates a new forecast run (a new version; earlier runs are kept).
 export async function runForecast() {
   const user = await requireAdmin();
-  if (!user) return { ok: false, error: "Only admins can run forecasts." };
+  if (!user) return { ok: false, error: "Only the platform admin can run forecasts." };
   const result = await callBackend("/api/forecasting/run", { method: "POST", body: { horizonDays: 30, triggeredBy: user.id } }, 180_000);
   if (!result.ok) return { ok: false, error: result.error };
   revalidatePath("/dashboard/medicine-impact", "layout");
@@ -50,7 +50,7 @@ export async function runForecast() {
 
 // Model and recent runs, for the admin's system section.
 export async function getForecastSystem() {
-  if (!(await requireAdmin())) return { ok: false, error: "Only admins can see the forecasting system." };
+  if (!(await requireAdmin())) return { ok: false, error: "Only the platform admin can see the forecasting system." };
   const result = await callBackend("/api/forecasting/status");
   return result.ok ? { ok: true, ...result.body } : { ok: false, error: result.error };
 }

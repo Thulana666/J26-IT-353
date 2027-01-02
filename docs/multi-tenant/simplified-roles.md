@@ -3,6 +3,9 @@
 Replaces parts of Phases 4 to 6 after review with the project owner
 (2026-12-13). Migration: `supabase/migrations/20261218000000_simplified_roles.sql`.
 
+> Current roles and names: [role-model.md](role-model.md). Since 2027-01-02 the
+> platform admin no longer sees or changes accounts, and Members is called Staff.
+
 ## Roles now
 
 | Who | Role | What they do |

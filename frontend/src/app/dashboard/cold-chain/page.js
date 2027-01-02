@@ -122,7 +122,7 @@ export default async function ColdChainPage() {
                   Create a shipment from a dispatched order →
                 </Link>
               ) : (
-                "An admin or warehouse staff member starts monitoring when a shipment is dispatched."
+                "The warehouse starts monitoring when a shipment is dispatched."
               )}
             </EmptyState>
           ) : (

@@ -33,11 +33,7 @@ const rejects = (promise, pattern) => assert.rejects(promise, (e) => (assert.mat
 
 async function makeUser(email, role, pharmacyCode = null) {
   const { id } = await one("insert into auth.users (email) values ($1) returning id", [email]);
-  await db.query(
-    "update public.profiles set role = $2, pharmacy_id = (select id from public.pharmacies where code = $3) where id = $1",
-    [id, role, pharmacyCode]
-  );
-  const { pharmacy_id: pharmacyId } = await one("select pharmacy_id from public.profiles where id = $1", [id]);
+  const pharmacyId = (await one("select id from public.pharmacies where code = $1", [pharmacyCode]))?.id ?? null;
   await linkLegacyRole(db, id, role, { pharmacyId });
   return id;
 }
@@ -262,15 +258,10 @@ describe("loose FEFO dispatch", () => {
 });
 
 describe("staff warehouse assignment", () => {
-  test("a role without warehouse access loses its warehouse", async () => {
-    await db.query("update profiles set warehouse_id = $2 where id = $1", [whStaff, WH]);
+  test("the warehouse follows the membership and cannot be set by hand", async () => {
     assert.equal((await one("select warehouse_id from profiles where id = $1", [whStaff])).warehouse_id, WH);
-    // e.g. changed from Component 4's settings page, which does not know about warehouses
-    await db.query("update profiles set role = 'pharmacy_staff' where id = $1", [whStaff]);
-    assert.equal((await one("select warehouse_id from profiles where id = $1", [whStaff])).warehouse_id, null);
-    await db.query("update profiles set role = 'warehouse_staff' where id = $1", [whStaff]);
-    // A warehouse cannot be set on a pharmacy staff account either.
-    await db.query("update profiles set warehouse_id = $2 where id = $1", [colStaff, WH]);
+    await rejects(db.query("update profiles set role = 'pharmacy_staff' where id = $1", [whStaff]), /follow organization_memberships/);
+    await rejects(db.query("update profiles set warehouse_id = $2 where id = $1", [colStaff, WH]), /follow organization_memberships/);
     assert.equal((await one("select warehouse_id from profiles where id = $1", [colStaff])).warehouse_id, null);
   });
 });

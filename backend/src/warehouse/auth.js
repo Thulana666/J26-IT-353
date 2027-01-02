@@ -5,12 +5,11 @@
 //   warehouse staff    members of an active warehouse organization: receiving,
 //                      moving, picking, dispatch, discrepancies and returns, in
 //                      their own warehouse only (see scope.js)
-//   warehouse manager  also storage configuration, batch status, label
+//   warehouse admin    also storage configuration, batch status, label
 //                      deactivation, stock corrections, the warehouse's settings
 //   catalogue          any member of an active organization, and platform
 //                      admins, may read the medicine catalogue; warehouse
-//                      managers and the Main Admin may edit it
-//   Main Admin         the legacy account list (staff.js)
+//                      admins and the platform admin may edit it
 
 const { HttpError } = require("./errors");
 const { loadUser } = require("../platform/identity");
@@ -38,21 +37,21 @@ function requireStaff(req, _res, next) {
 
 // Configuration, stock corrections, batch status: the warehouse's managers.
 function requireWarehouseManager(req, _res, next) {
-  if (!(req.user?.isWarehouseStaff && req.user.isManager)) throw refuse(req.user, "Only a warehouse manager can do this");
+  if (!(req.user?.isWarehouseStaff && req.user.isManager)) throw refuse(req.user, "Only a warehouse admin can do this");
   next();
 }
 
-// Shared catalogue changes: warehouse managers and the Main Admin.
+// Shared catalogue changes: warehouse admins and the platform admin.
 function requireCatalogueEditor(req, _res, next) {
   const { user } = req;
   if (!((user?.isWarehouseStaff && user.isManager) || user?.isMainAdmin)) {
-    throw refuse(user, "Only a warehouse manager or the Main Admin can change the catalogue");
+    throw refuse(user, "Only a warehouse admin or the platform admin can change the catalogue");
   }
   next();
 }
 
 function requireMainAdmin(req, _res, next) {
-  if (!req.user?.isMainAdmin) throw refuse(req.user, "Only the Main Admin can do this");
+  if (!req.user?.isMainAdmin) throw refuse(req.user, "Only the platform admin can do this");
   next();
 }
 

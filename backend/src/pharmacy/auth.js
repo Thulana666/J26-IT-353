@@ -6,10 +6,10 @@
 //
 //   pharmacy staff    members of an active pharmacy organization: their own
 //                     pharmacy only
-//   pharmacy manager  also the pharmacy profile and stock corrections
+//   pharmacy admin    also the pharmacy profile and stock corrections
 //   warehouse staff   order fulfilment, discrepancy reports and returns of the
 //                     pharmacies their warehouse supplies
-//   Main Admin        the shared product catalogue (routes/admin.js); never a
+//   platform admin    the shared product catalogue (routes/admin.js); never a
 //                     pharmacy's own data
 
 const supabase = require("../config/supabase");

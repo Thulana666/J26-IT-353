@@ -1,6 +1,6 @@
 import { FlaskConicalIcon } from "lucide-react";
 
-// Shown on every dashboard page while the Main Admin is in Pharmacy or
+// Shown on every dashboard page while the platform admin is in Pharmacy or
 // Warehouse mode: the data on screen belongs to a test organization.
 export function TestModeBanner({ organization }) {
   return (
@@ -8,7 +8,7 @@ export function TestModeBanner({ organization }) {
       <div className="mx-auto flex max-w-[1440px] items-center gap-2">
         <FlaskConicalIcon className="size-4 shrink-0" aria-hidden="true" />
         <span>
-          <span className="font-medium">Test mode:</span> you are working in {organization.name} as its manager. Everything here is
+          <span className="font-medium">Test mode:</span> you are working in {organization.name} as its admin. Everything here is
           test data. Use the mode menu at the top to switch back to Platform admin.
         </span>
       </div>

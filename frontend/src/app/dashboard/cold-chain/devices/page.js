@@ -71,7 +71,7 @@ export default async function DevicesPage() {
         <PageHeader title={title} description={description} mock={false}>
           {startMonitoring}
         </PageHeader>
-        <LoadError title="Not available for your role" message="Only admins and warehouse staff can see sensor devices." />
+        <LoadError title="Not available for your role" message="Only a warehouse admin can see sensor devices." />
       </>
     );
   }
@@ -103,7 +103,7 @@ export default async function DevicesPage() {
       <FleetSection
         title="Devices"
         description={
-          isAdmin ? "Deactivate a device to refuse its readings; rotate its key if it may have leaked." : "Only admins can register devices or change their keys."
+          isAdmin ? "Deactivate a device to refuse its readings; rotate its key if it may have leaked." : "Only a warehouse admin can register devices or change their keys."
         }
         count={devices.length}
         error={error}

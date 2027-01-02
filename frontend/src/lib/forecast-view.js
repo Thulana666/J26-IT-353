@@ -14,7 +14,7 @@
 import { DISTRICTS, EVENT_LEVELS, LEVELS, eventLevelOf, levelOf } from "./event-intel.js";
 import { deliveryNote, referenceImpacts, shortName } from "./event-medicine-map.js";
 
-// Which audience the page is built for. Main admins in Pharmacy or Warehouse
+// Which audience the page is built for. Platform admins in Pharmacy or Warehouse
 // mode are "active" members of the test organization and get that view.
 export function viewFor(access) {
   if (access?.state === "platform" && access.platformRole === "main_admin") return "admin";

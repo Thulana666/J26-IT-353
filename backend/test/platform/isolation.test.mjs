@@ -365,7 +365,7 @@ describe("normal users cannot change their own role or their organization's stat
     } finally {
       await db.exec("reset role");
       await db.exec("revoke update on public.profiles from service_role");
-      await db.exec("grant update (role, status, pharmacy_id, full_name) on public.profiles to service_role");
+      await db.exec("grant update (full_name) on public.profiles to service_role");
     }
   });
 });
@@ -393,11 +393,12 @@ describe("pending and suspended organizations", () => {
 });
 
 describe("platform administrators", () => {
-  test("the platform owner reads organizations and accounts but no workspace data", async () => {
+  test("the platform owner reads organizations but no accounts, staff or workspace data", async () => {
     await asUser(U.mainAdmin, async () => {
       assert.ok((await count("organizations")) >= 5);
-      assert.ok((await count("profiles")) >= 12);
-      assert.ok((await count("organization_memberships")) >= 11);
+      assert.equal(await count("profiles"), 1, "only their own account");
+      assert.equal(await count("organization_memberships"), 0);
+      assert.equal(await count("audit_logs", "entity_type = 'organization_membership'"), 0, "no staff changes");
       for (const t of ["pharmacy_inventory", "sales", "warehouse_stock", "shipments", "cold_chain_readings", "cold_chain_drivers"]) {
         assert.equal(await count(t), 0, t);
       }

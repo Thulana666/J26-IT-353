@@ -27,7 +27,7 @@ forecasting, C2 Cold chain, C3 Warehouse, C4 Pharmacy.
 | Alerts | `/dashboard/pharmacy/alerts` and the top-bar bell | C4 |
 | Shipments to the pharmacy | `/dashboard/cold-chain` (read-only) | C2 |
 | Settings | `/dashboard/pharmacy/settings` (profile and thresholds; managers edit) | C4 |
-| Members | Account menu, `/dashboard/organization/members` (managers) | Platform |
+| Staff | Sidebar and account menu, `/dashboard/organization/members` (pharmacy admins) | Platform |
 | Dynamic price prediction | **Not implemented** (shown disabled in the sidebar) | |
 | Reports | **Not implemented** (shown disabled in the sidebar) | |
 
@@ -43,7 +43,7 @@ forecasting, C2 Cold chain, C3 Warehouse, C4 Pharmacy.
 | Dispatch to cold-chain monitoring | `/dashboard/cold-chain`, `/dashboard/cold-chain/start` | C2 |
 | Configuration | `/dashboard/warehouse/settings` (managers edit) | C3 |
 | Event intelligence | `/dashboard/medicine-impact/*` | C1 |
-| Members | Account menu (managers) | Platform |
+| Staff | Sidebar and account menu, `/dashboard/organization/members` (warehouse admins) | Platform |
 
 ## Delivery workspace
 
@@ -60,8 +60,7 @@ forecasting, C2 Cold chain, C3 Warehouse, C4 Pharmacy.
 | Area | Where |
 | --- | --- |
 | Registration review (approve; reject with a reason) and platform figures | `/dashboard/admin` |
-| Organizations: status changes with a reason, members' roles and status, recent activity | `/dashboard/admin/organizations`, `/dashboard/admin/organizations/[id]` |
-| Users: every account, its organization and role; activate, suspend or deactivate | `/dashboard/admin/users` |
+| Organizations: registration details, status changes with a reason, recent activity (no staff) | `/dashboard/admin/organizations`, `/dashboard/admin/organizations/[id]` |
 | Audit log with module, organization and action filters | `/dashboard/admin/audit` |
 | Event intelligence administration (article refresh, AI run) | `/dashboard/medicine-impact/articles`, `/dashboard/medicine-impact/news` |
 | Inspection mode | Phase 6 |
@@ -80,9 +79,8 @@ organization's records (tested in `backend/test/platform/consoles.test.mjs`).
 
 ## Not changed
 
-- The legacy warehouse Staff page (`/dashboard/warehouse/staff`) stays hidden;
-  organization members replace it.
-- The pharmacy settings "Users and access" and "Pharmacies and products" tabs
-  are hidden. Their backend routes are Main Admin only and are not part of
-  the Main Admin console. Ask before moving the shared product catalogue
+- `/dashboard/warehouse/staff` opens the Staff page. The legacy screens and API
+  routes that edited `profiles.role` were removed ([role-model.md](role-model.md)).
+- The pharmacy settings "Pharmacies and products" tab is hidden. Its backend
+  routes are platform admin only and are not part of the console. Ask before moving the shared product catalogue
   into the console.

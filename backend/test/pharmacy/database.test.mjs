@@ -37,8 +37,7 @@ const rejects = (promise, pattern) => assert.rejects(promise, (e) => (assert.mat
 
 async function makeUser(email, role, pharmacyCode = null) {
   const { id } = await one("insert into auth.users (email) values ($1) returning id", [email]);
-  await db.query("update public.profiles set role = $2, pharmacy_id = (select id from public.pharmacies where code = $3) where id = $1", [id, role, pharmacyCode]);
-  const { pharmacy_id: pharmacyId } = await one("select pharmacy_id from public.profiles where id = $1", [id]);
+  const pharmacyId = (await one("select id from public.pharmacies where code = $1", [pharmacyCode]))?.id ?? null;
   await linkLegacyRole(db, id, role, { pharmacyId });
   return id;
 }

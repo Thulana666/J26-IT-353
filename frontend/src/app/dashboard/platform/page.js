@@ -1,4 +1,4 @@
-import { ActivityIcon, BuildingIcon, ClockIcon, UsersIcon } from "lucide-react";
+import { ActivityIcon, BuildingIcon, ClockIcon } from "lucide-react";
 import { ErrorState } from "@/components/app/states";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -24,8 +24,8 @@ const ACTIVITY = [
   ["articles30Days", "News articles collected, last 30 days"],
 ];
 
-// The platform owner's totals from platform_overview(): organizations,
-// accounts and memberships by role. Counts only; no organization's records.
+// The platform admin's totals from platform_overview(): organizations,
+// registrations and events. No account or staff figures.
 export default async function PlatformOverviewPage() {
   await requirePlatformRole("main_admin");
   const page = getNavItem("/dashboard/platform");
@@ -43,14 +43,13 @@ export default async function PlatformOverviewPage() {
 
   const count = (type, status) => o.organizations.find((g) => g.type === type && g.status === status)?.count ?? 0;
   const totalOrgs = o.organizations.reduce((n, g) => n + g.count, 0);
-  const activeMembers = o.memberships.reduce((n, m) => n + m.count, 0);
 
   return (
     <>
       <PageHeader title="Platform overview" description={page?.description} mock={false} />
       <p className="-mt-3 text-xs text-muted-foreground">Figures as of {formatDateTime(o.generatedAt)}.</p>
 
-      <section aria-label="Key figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Key figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard label="Organizations" value={formatNumber(totalOrgs)} icon={BuildingIcon} hint={`${o.registrations.last30Days} registered in the last 30 days`} />
         <StatCard
           label="Waiting for approval"
@@ -58,70 +57,40 @@ export default async function PlatformOverviewPage() {
           icon={ClockIcon}
           tone={o.registrations.pending ? "warning" : undefined}
         />
-        <StatCard
-          label="Accounts"
-          value={formatNumber(o.accounts.total)}
-          icon={UsersIcon}
-          hint={`${o.accounts.active} active, ${o.accounts.suspended} suspended, ${o.accounts.inactive} inactive`}
-        />
         <StatCard label="Audit events, last 7 days" value={formatNumber(o.auditEvents7Days)} icon={ActivityIcon} />
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Organizations by status</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Type</TableHead>
+      <Card>
+        <CardHeader>
+          <CardTitle>Organizations by status</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Type</TableHead>
+                {STATUSES.map((s) => (
+                  <TableHead key={s} className="text-right">
+                    {ORGANIZATION_STATUS[s][0]}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {Object.entries(ORGANIZATION_TYPES).map(([type, label]) => (
+                <TableRow key={type}>
+                  <TableCell className="font-medium">{label}</TableCell>
                   {STATUSES.map((s) => (
-                    <TableHead key={s} className="text-right">
-                      {ORGANIZATION_STATUS[s][0]}
-                    </TableHead>
+                    <TableCell key={s} className="text-right tabular-nums">
+                      {count(type, s)}
+                    </TableCell>
                   ))}
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {Object.entries(ORGANIZATION_TYPES).map(([type, label]) => (
-                  <TableRow key={type}>
-                    <TableCell className="font-medium">{label}</TableCell>
-                    {STATUSES.map((s) => (
-                      <TableCell key={s} className="text-right tabular-nums">
-                        {count(type, s)}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Active members by role</CardTitle>
-            <CardDescription>
-              {activeMembers} active memberships. {o.accounts.withoutOrganization} accounts are not in an organization;{" "}
-              {o.accounts.platformAdmins} are platform administrators.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableBody>
-                {o.memberships.map((m) => (
-                  <TableRow key={m.role}>
-                    <TableCell>{m.label}</TableCell>
-                    <TableCell className="text-right tabular-nums">{m.count}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      </div>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
