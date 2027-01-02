@@ -60,7 +60,7 @@ export default async function DashboardPage() {
     coldChain: canSee(role, "/dashboard/cold-chain"),
     warehouse: canSee(role, "/dashboard/warehouse"),
     pharmacy: canSee(role, "/dashboard/pharmacy"),
-    events: canSee(role, "/dashboard/medicine-impact/events"),
+    events: canSee(role, "/dashboard/medicine-impact"),
   };
   const [[shipments, shipmentsError], [summary, summaryError], [fefo], [moves], [pharmacy, pharmacyError], [events]] =
     await Promise.all([
@@ -155,7 +155,7 @@ export default async function DashboardPage() {
         value={formatNumber(activeEvents.length)}
         hint={`${formatNumber(events.events.length)} detected from collected news`}
         icon={EarthIcon}
-        href="/dashboard/medicine-impact/events"
+        href="/dashboard/medicine-impact"
       />
     );
   }

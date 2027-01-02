@@ -6,11 +6,14 @@ import { getNewsFreshness, getNewsSources, getNewsSummary, getRecentNews } from 
 import { NEWS_CATEGORIES, NEWS_RELEVANCE, NEWS_RELEVANCE_LABELS, filterParams, parseNewsFilters } from "@/lib/news";
 import { getNavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { CollectedArticles } from "@/components/dashboard/collected-articles";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { PagePagination } from "@/components/dashboard/page-pagination";
 import { NewsFilters } from "@/components/dashboard/news-filters";
 import { NewsList } from "@/components/dashboard/news-list";
+import { RefreshArticlesButton } from "@/components/dashboard/refresh-articles-button";
 import { RunAiServicesButton } from "@/components/dashboard/run-ai-services-button";
+import { DetectedEvents } from "@/components/event-intel/detected-events";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -32,13 +35,38 @@ const CATEGORY_LABELS = {
 
 const SUMMARY_DOTS = { direct: "bg-destructive", indirect: "bg-info", uncertain: "bg-muted-foreground/60" };
 
-const formatDateTime = (value) =>
-  new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Colombo" });
+// News (analysed, the default), the events grouped from it, and every
+// collected article with its processing state.
+const VIEWS = [
+  { key: "news", label: "News", description: "Analysed news with a possible Sri Lankan connection, newest first." },
+  { key: "events", label: "Events", description: "News grouped into events, in Sri Lanka and abroad." },
+  { key: "collected", label: "All collected", description: "Every article collected from the sources, analysed or not." },
+];
 
-export default async function RecentNewsPage({ searchParams }) {
+const first = (value) => (Array.isArray(value) ? value[0] : value);
+
+const formatDateTime = (value) =>
+  new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Asia/Colombo" });
+
+export default async function NewsAndSourcesPage({ searchParams }) {
+  const params = await searchParams;
   const { profile } = await requireUser();
   const canRun = profile?.role === "main_admin" && profile?.status === "active";
-  const filters = parseNewsFilters(await searchParams);
+  const view = VIEWS.find((v) => v.key === first(params.view)) ?? VIEWS[0];
+
+  if (view.key !== "news") {
+    return (
+      <>
+        <PageHeader title={page.title} description={view.description} mock={false}>
+          {view.key === "collected" ? <RefreshArticlesButton canRefresh={canRun} /> : <RunAiServicesButton canRun={canRun} />}
+        </PageHeader>
+        <ViewTabs current={view.key} />
+        {view.key === "events" ? <DetectedEvents params={params} /> : <CollectedArticles requestedPage={params.page} />}
+      </>
+    );
+  }
+
+  const filters = parseNewsFilters(params);
   const active = filterParams(filters);
   const filtered = Object.keys(active).length > 0;
 
@@ -63,12 +91,13 @@ export default async function RecentNewsPage({ searchParams }) {
 
   return (
     <>
-      <PageHeader title={page.title} description={page.description} mock={false}>
+      <PageHeader title={page.title} description={view.description} mock={false}>
         <RunAiServicesButton canRun={canRun} />
       </PageHeader>
+      <ViewTabs current={view.key} />
 
       {summary && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <SummaryCard label={NEWS_RELEVANCE_LABELS.direct} value={summary.direct} dot={SUMMARY_DOTS.direct}
             href={`${BASE_PATH}?relevance=direct`} />
           <SummaryCard label={NEWS_RELEVANCE_LABELS.indirect} value={summary.indirect} dot={SUMMARY_DOTS.indirect}
@@ -104,6 +133,16 @@ export default async function RecentNewsPage({ searchParams }) {
         ]}
       />
 
+      {filters.event && (
+        <p className="text-sm">
+          Reports grouped into{" "}
+          <span className="font-medium">{result?.items[0]?.event?.title ?? "one detected event"}</span>.{" "}
+          <Link href={BASE_PATH} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+            Show all news
+          </Link>
+        </p>
+      )}
+
       {loadError ? (
         <Alert variant="destructive">
           <BadgeAlertIcon size={16} aria-hidden="true" className="row-span-2 translate-y-0.5" />
@@ -130,6 +169,29 @@ export default async function RecentNewsPage({ searchParams }) {
         </Card>
       )}
     </>
+  );
+}
+
+function ViewTabs({ current }) {
+  return (
+    <nav aria-label="News and sources" className="-mt-2 flex gap-1 border-b">
+      {VIEWS.map((v) => {
+        const active = v.key === current;
+        return (
+          <Link
+            key={v.key}
+            href={v.key === "news" ? BASE_PATH : `${BASE_PATH}?view=${v.key}`}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "-mb-px inline-flex h-10 shrink-0 items-center border-b-2 border-transparent px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
+              active && "border-foreground font-medium text-foreground"
+            )}
+          >
+            {v.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 

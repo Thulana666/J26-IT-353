@@ -2,7 +2,7 @@
 
 import { RefreshCwIcon } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
-import { analyseArticles, refreshArticles } from "@/app/dashboard/medicine-impact/articles/actions";
+import { analyseArticles, refreshArticles } from "@/app/dashboard/medicine-impact/news/collect-actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
