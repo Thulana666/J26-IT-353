@@ -178,14 +178,3 @@ export async function updateMedicineAction(_previous, formData) {
     isActive: choice(formData, "isActive"),
   }, (r) => `${r.medicine.name} saved.`);
 }
-
-// Role, status and assignment in one update: a pharmacy for pharmacy staff,
-// a warehouse for warehouse staff and admins (the backend checks the rules).
-export async function updateStaffAction(_previous, formData) {
-  return run(`/warehouse/staff/${text(formData, "userId")}`, "PATCH", {
-    role: text(formData, "role"),
-    status: text(formData, "status"),
-    pharmacyId: text(formData, "pharmacyId") ?? null,
-    warehouseId: text(formData, "warehouseId") ?? null,
-  }, (r) => `${r.staff.email}: ${r.staff.role.replace("_", " ")}, ${r.staff.status}.`);
-}

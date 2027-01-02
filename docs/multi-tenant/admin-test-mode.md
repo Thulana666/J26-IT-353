@@ -37,7 +37,7 @@ bar, next to the alerts.
   security need no other change.
 - A yellow banner on every page says when test mode is on.
 - To try the Driver Portal, sign up a separate account, add it in Warehouse
-  mode on Members as a Driver, and link it on Cold Chain > Drivers.
+  mode on the Staff page as a Warehouse driver, and link it on Cold Chain > Drivers.
 - The test warehouse starts with no stock. Receive stock in Warehouse mode
   before you fulfil test orders.
 

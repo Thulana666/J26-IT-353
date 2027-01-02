@@ -197,12 +197,6 @@ export function coverLabel(cover) {
   return `${formatQty(cover.days)} days${cover.provisional ? " (provisional)" : ""}`;
 }
 export const PAYMENT_METHODS = { cash: "Cash", card: "Card", mobile: "Mobile payment", other: "Other" };
-export const ROLES = {
-  admin: "Admin",
-  pharmacy_staff: "Pharmacy staff",
-  warehouse_staff: "Warehouse staff",
-  user: "User (no pharmacy access)",
-};
 export const SAFETY_METHODS = {
   service_level: "Service level (z × σ × √(L+R))",
   days_of_cover: "Days of cover",

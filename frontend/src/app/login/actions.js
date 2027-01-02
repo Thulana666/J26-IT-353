@@ -34,7 +34,7 @@ export async function login(_prevState, formData) {
   if (access?.state === "inactive") {
     await supabase.auth.signOut();
     return {
-      error: "Your account is inactive. Please contact an administrator.",
+      error: "Your account is inactive. Please contact your organization's admin.",
       email,
     };
   }

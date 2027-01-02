@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 async function callBackend(path, init = {}) {
   const { profile } = await requireUser();
   if (profile?.role !== "main_admin" || profile?.status !== "active") {
-    return { ok: false, error: "Only admins can run the AI services." };
+    return { ok: false, error: "Only the platform admin can run the AI services." };
   }
   const backendUrl = process.env.BACKEND_URL?.replace(/\/$/, "");
   const key = process.env.INGESTION_API_KEY;

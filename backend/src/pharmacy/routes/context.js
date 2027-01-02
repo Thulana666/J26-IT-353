@@ -35,6 +35,7 @@ router.get("/", async (req, res) => {
       email: user.email,
       fullName: user.fullName,
       role: user.role,
+      orgRole: user.orgRole,
       isActive: user.isActive,
       isAdmin: false,
       isManager: user.isManager,

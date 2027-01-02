@@ -33,8 +33,7 @@ const rejects = (promise, pattern) => assert.rejects(promise, (e) => (assert.mat
 
 async function makeUser(email, role, pharmacyCode = null) {
   const { id } = await one("insert into auth.users (email) values ($1) returning id", [email]);
-  await db.query("update public.profiles set role = $2, pharmacy_id = (select id from public.pharmacies where code = $3) where id = $1", [id, role, pharmacyCode]);
-  const { pharmacy_id: pharmacyId } = await one("select pharmacy_id from public.profiles where id = $1", [id]);
+  const pharmacyId = (await one("select id from public.pharmacies where code = $1", [pharmacyCode]))?.id ?? null;
   await linkLegacyRole(db, id, role, { pharmacyId });
   return id;
 }
@@ -441,10 +440,10 @@ describe("driver portal", () => {
     await one("select * from cold_chain_start_trip($1, $2)", [tripB, whStaff]);
   });
 
-  test("'driver' is a profile role and a driver record links to one account only", async () => {
-    assert.equal((await one("select role from profiles where id = $1", [nimal])).role, "driver");
+  test("the account shows as a warehouse driver and a driver record links to one account only", async () => {
+    assert.equal((await one("select role from profiles where id = $1", [nimal])).role, "warehouse_driver");
     await rejects(db.query("update cold_chain_drivers set profile_id = $1 where full_name = 'Kamal Silva'", [nimal]), /duplicate key/);
-    await rejects(db.query("update profiles set role = 'courier' where id = $1", [nimal]), /profiles_role_check/);
+    await rejects(db.query("update profiles set role = 'courier' where id = $1", [nimal]), /follow organization_memberships/);
   });
 
   test("a driver reads only their own trips, readings and issues (RLS)", async () => {

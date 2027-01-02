@@ -30,7 +30,7 @@ export default async function StartMonitoringPage() {
     return (
       <>
         {header}
-        <LoadError title="Not available for your role" message="Only admins and warehouse staff can create cold-chain shipments." />
+        <LoadError title="Not available for your role" message="Only warehouse admins and staff can create cold-chain shipments." />
       </>
     );
   }

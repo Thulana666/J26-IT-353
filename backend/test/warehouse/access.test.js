@@ -10,7 +10,6 @@ const express = require("express");
 const supabase = require("../../src/config/supabase");
 const { installFakeSupabase, filterValue } = require("../cold-chain/fake-supabase");
 const { medicinesRouter, warehouseRouter } = require("../../src/warehouse");
-const { assignmentFor } = require("../../src/warehouse/routes/staff");
 const { accessFor, IDS } = require("../support/access");
 
 const W = IDS.warehouse;
@@ -114,7 +113,7 @@ describe("warehouse API access by role", () => {
     };
     const denied = await call("/warehouse/movements", { token: "warehouse", method: "POST", body: disposal });
     assert.equal(denied.status, 403);
-    assert.match(denied.body.error, /Only a warehouse manager can record a disposal/);
+    assert.match(denied.body.error, /Only a warehouse admin can record a disposal/);
     const zoneByManager = await call("/warehouse/storage/zones", { token: "manager", method: "POST", body: zone });
     assert.notEqual(zoneByManager.status, 403);
   });
@@ -134,22 +133,13 @@ describe("warehouse API access by role", () => {
     assert.equal((await call("/warehouse/inventory", { token: "admin" })).status, 403);
   });
 
-  test("the legacy staff list is closed: members are managed by organization managers", async () => {
-    for (const token of ["warehouse", "manager", "pharmacy", "user", "admin"]) {
+  test("the legacy staff list is gone: organization admins manage staff", async () => {
+    for (const token of ["pharmacy", "user", "admin"]) {
       assert.equal((await call("/warehouse/staff", { token })).status, 403, token);
     }
-  });
-
-  test("only pharmacy staff get a pharmacy; warehouse staff need a warehouse", () => {
-    const P = "11111111-1111-4111-8111-111111111111";
-    const W = "22222222-2222-4222-8222-222222222222";
-    assert.deepEqual(assignmentFor({ role: "pharmacy_staff", pharmacyId: P, warehouseId: W }), { pharmacy_id: P, warehouse_id: null });
-    assert.deepEqual(assignmentFor({ role: "warehouse_staff", pharmacyId: P, warehouseId: W }), { pharmacy_id: null, warehouse_id: W });
-    assert.deepEqual(assignmentFor({ role: "admin", pharmacyId: P, warehouseId: W }), { pharmacy_id: null, warehouse_id: W });
-    assert.deepEqual(assignmentFor({ role: "admin", pharmacyId: P }), { pharmacy_id: null, warehouse_id: null });
-    assert.deepEqual(assignmentFor({ role: "user", pharmacyId: P, warehouseId: W }), { pharmacy_id: null, warehouse_id: null });
-    assert.throws(() => assignmentFor({ role: "pharmacy_staff", warehouseId: W }), (e) => Boolean(e.details.fields.pharmacyId));
-    assert.throws(() => assignmentFor({ role: "warehouse_staff", pharmacyId: P }), (e) => Boolean(e.details.fields.warehouseId));
+    for (const token of ["warehouse", "manager"]) {
+      assert.equal((await call("/warehouse/staff", { token })).status, 404, token);
+    }
   });
 
   test("invalid input is rejected before anything is written", async () => {

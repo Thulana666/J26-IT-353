@@ -130,12 +130,12 @@ describe("Main Admin approval", () => {
     assert.deepEqual([a.state, a.organization.statusReason], ["rejected", "Licence number could not be verified"]);
   });
 
-  test("suspending an account blocks it; nobody changes their own account", async () => {
+  test("a platform admin cannot change accounts; a suspended account has no access", async () => {
     const id = await register("suspend.me@test.local", "pharmacy");
     await asUser(U.mainAdmin, async () => {
-      await db.query("select public.admin_set_user_status($1, 'suspended', 'Shared password')", [id]);
-      await assert.rejects(db.query("select public.admin_set_user_status($1, 'inactive')", [U.mainAdmin]), /your own account/);
+      await denied(db.query("select public.admin_set_user_status($1, 'suspended', 'Shared password')", [id]));
     });
+    await db.query("update profiles set status = 'suspended' where id = $1", [id]);
     assert.equal((await access(id)).state, "inactive");
     await asUser(U.pharmacyManager, () => denied(db.query("select public.admin_set_user_status($1, 'active')", [id])));
   });
@@ -158,7 +158,7 @@ describe("organization managers manage their members", () => {
     await asUser(U.pharmacyManager, async () => {
       await assert.rejects(db.query("select public.org_add_member('staff2@test.local', 'warehouse_staff')"), /does not belong to this organization type/);
       await assert.rejects(db.query("select public.org_add_member('wh.manager@test.local', 'pharmacy_staff')"), /already belongs/);
-      await assert.rejects(db.query("select public.org_add_member('main@test.local', 'pharmacy_staff')"), /Platform administrators/);
+      await assert.rejects(db.query("select public.org_add_member('main@test.local', 'pharmacy_staff')"), /platform admin cannot join/);
       await assert.rejects(db.query("select public.org_add_member('nobody@test.local', 'pharmacy_staff')"), /No account uses this email/);
     });
   });
@@ -182,7 +182,7 @@ describe("organization managers manage their members", () => {
     U.driver = driver;
     await asUser(U.warehouseManager, () => db.query("select public.org_add_member('driver@test.local', 'delivery_operator')"));
     const a = await access(driver);
-    assert.deepEqual([a.state, a.membership.role, a.membership.roleLabel, a.organization.type], ["active", "delivery_operator", "Driver", "warehouse"]);
+    assert.deepEqual([a.state, a.membership.role, a.membership.roleLabel, a.organization.type], ["active", "delivery_operator", "Warehouse driver", "warehouse"]);
     await asUser(driver, async () => {
       for (const t of ["warehouses", "warehouse_zones", "warehouse_stock", "inventory_movements", "purchase_orders"]) {
         assert.equal((await one(`select count(*)::int c from ${t}`)).c, 0, t);

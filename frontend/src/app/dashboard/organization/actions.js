@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
-// Organization members, for the organization's managers. The actions call
-// database functions with the manager's own session; the functions check in
+// An organization's staff, for its admins. The actions call
+// database functions with the admin's own session; the functions check in
 // the database that the caller manages the organization (org_add_member,
 // org_update_member in 20261215000000_platform_access.sql, org_remove_member
 // in 20261220000000_remove_member.sql). Results use the
@@ -39,16 +39,16 @@ export async function updateMemberAction(_state, formData) {
   const { error } = await supabase.rpc("org_update_member", { p_membership: membershipId, p_role: role, p_status: status });
   if (error) return failure(error);
   revalidatePath("/dashboard/organization/members");
-  return { ok: true, message: "Member updated." };
+  return { ok: true, message: "Staff member updated." };
 }
 
 // Removes a member: their access ends at once; the membership row and the
-// audit entry stay, and the manager can add them again later.
+// audit entry stay, and the admin can add them again later.
 export async function removeMemberAction(membershipId) {
-  if (!membershipId) return { ok: false, error: "Member not found." };
+  if (!membershipId) return { ok: false, error: "Staff member not found." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("org_remove_member", { p_membership: String(membershipId) });
   if (error) return failure(error);
   revalidatePath("/dashboard/organization/members");
-  return { ok: true, message: "Member removed." };
+  return { ok: true, message: "Staff member removed." };
 }

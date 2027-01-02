@@ -127,7 +127,7 @@ drivers.patch("/:id/status", async (req, res) => {
 
 // Driver Portal account: the driver signs up ("Join an organization"), the
 // manager adds the account to the organization as a delivery operator
-// (Members), then links it to the driver record here. Linking changes no role:
+// (Staff page), then links it to the driver record here. Linking changes no role:
 // the membership is what lets the account use the Driver Portal.
 //   POST   /:id/account { email }
 //   DELETE /:id/account
@@ -157,7 +157,7 @@ drivers.post("/:id/account", async (req, res) => {
       .maybeSingle()
   );
   if (membership?.role !== "delivery_operator" || membership.status !== "active") {
-    throw new HttpError(409, "Add this account to your warehouse as a Driver first (Members), then link it here");
+    throw new HttpError(409, "Add this account to your warehouse as a Warehouse driver first (Staff page), then link it here");
   }
   const [other] = unwrap(await supabase.from("cold_chain_drivers").select("full_name").eq("profile_id", profile.id).neq("id", driverId).limit(1));
   if (other) throw new HttpError(409, `This account is already linked to driver ${other.full_name}`);

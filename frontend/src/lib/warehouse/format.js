@@ -56,13 +56,6 @@ export const RETURN_REASON_LABELS = {
   other: "Other",
 };
 
-export const ROLE_LABELS = {
-  admin: "Admin",
-  warehouse_staff: "Warehouse staff",
-  pharmacy_staff: "Pharmacy staff",
-  user: "User (no access)",
-};
-
 export const SCAN_RESULT_LABELS = {
   ok: "Verified",
   invalid: "Invalid code",

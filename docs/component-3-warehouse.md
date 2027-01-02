@@ -41,18 +41,14 @@ Component 4 (pharmacy) ◄──► shared tables: purchase_orders, shipments, s
 
 ## Roles
 
-`profiles.role` is shared with Components 2 and 4. Admins assign roles in
-**Warehouse → Staff** (`/api/warehouse/staff`), which also sets the assignment
-the role takes: a **pharmacy** for pharmacy staff, a **warehouse** for warehouse
-staff (required) and admins (optional, "all warehouses" when empty). The
-database clears the warehouse when a role without warehouse access is set
-anywhere (e.g. Pharmacy → Settings). The warehouse assignment is recorded and
-shown; it does not yet restrict which warehouse's data a staff member sees
-(with one warehouse this makes no difference).
+Roles come from the organization membership
+([multi-tenant/role-model.md](multi-tenant/role-model.md)). The warehouse admin
+manages staff and drivers on the Staff page; everyone works in their own
+organization's warehouse only.
 
 | Role | Warehouse |
 |---|---|
-| admin | everything, incl. configuration (warehouses, zones, racks, locations, medicines), stock corrections and disposals, batch status, FEFO thresholds, QR deactivation, staff access |
+| Warehouse admin | everything, incl. configuration (warehouses, zones, racks, locations, medicines), stock corrections and disposals, batch status, FEFO thresholds, QR deactivation, staff access |
 | warehouse_staff | receive, move, pick, dispatch, QR scan, discrepancy reports, returns |
 | pharmacy_staff | none (reads the medicine catalogue only) |
 | user / inactive | none |
@@ -138,7 +134,7 @@ and one shipment, a repeated movement request moves stock once.
 
 | With | Contract (documented by the other component) | Used for |
 |---|---|---|
-| Component 4 | shared tables above; functions `pharmacy_cancel_order`, `pharmacy_update_discrepancy`, `pharmacy_review_return`, `pharmacy_receive_return`; `/api/pharmacy/admin/users` and `/pharmacies` | orders, dispatch into shipments, discrepancy acknowledge/resolve, return review/receipt (restock into a location), staff access |
+| Component 4 | shared tables above; functions `pharmacy_cancel_order`, `pharmacy_update_discrepancy`, `pharmacy_review_return`, `pharmacy_receive_return`; `/api/pharmacy/admin/pharmacies` | orders, dispatch into shipments, discrepancy acknowledge/resolve, return review/receipt (restock into a location), staff access |
 | Component 2 | `POST /api/cold-chain/shipments { shipmentId, expectedDeliveryAt? }` with the user's token | hand the shipment over to monitoring at dispatch (optional) |
 
 **Cold-chain handoff.** Sensor devices and monitoring limits belong to Component 2;
@@ -185,7 +181,6 @@ Warehouse staff unless marked *admin*.
 | `GET /api/warehouse/returns` · `/:id`; `POST /:id/review` · `/:id/receive` | returns |
 | `GET /api/warehouse/integrations`; `POST /:id/retry` | handoff outbox |
 | `GET /api/warehouse/scans` | scan history |
-| `GET /api/warehouse/staff`; `PATCH /:id` | *admin*: accounts; role, status and pharmacy / warehouse assignment |
 | `POST /api/warehouse/spatial/recommend` · `GET /status` | ranked locations · service reachable? |
 | `GET /api/warehouse/state` | warehouse snapshot for the digital twin |
 

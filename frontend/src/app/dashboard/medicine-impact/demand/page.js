@@ -45,7 +45,7 @@ export default async function DemandPage({ searchParams }) {
         </Suspense>
       ) : (
         <EmptyState title="Demand is not available for this account">
-          It is shown to pharmacies, warehouses and the PharmaTwin administrator.
+          It is shown to pharmacies, warehouses and the PharmaTwin platform admin.
         </EmptyState>
       )}
     </>
@@ -65,7 +65,7 @@ async function Demand({ view, access, series }) {
   if (data.setupNeeded) {
     return (
       <EmptyState title={data.pharmacy ? `The district of ${data.pharmacy.name} is not recorded` : "No pharmacy is linked to your organization"}>
-        Forecasts need the pharmacy&apos;s district. Ask the PharmaTwin administrator to set it; the page does not guess a location.
+        Forecasts need the pharmacy&apos;s district. Ask the PharmaTwin platform admin to set it; the page does not guess a location.
       </EmptyState>
     );
   }
@@ -84,7 +84,7 @@ async function Demand({ view, access, series }) {
   if (view === "warehouse" && !data.run) {
     return (
       <EmptyState title="No forecast yet">
-        Expected demand appears once the PharmaTwin administrator has generated a forecast from pharmacy sales.
+        Expected demand appears once the PharmaTwin platform admin has generated a forecast from pharmacy sales.
       </EmptyState>
     );
   }

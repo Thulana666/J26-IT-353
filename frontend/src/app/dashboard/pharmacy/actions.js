@@ -340,19 +340,6 @@ export async function saveReorderSettingsAction(_previous, formData) {
 
 // --- Admin ---------------------------------------------------------------------
 
-export async function updateUserAction(_previous, formData) {
-  try {
-    const { user } = await pharmacyApi(`/pharmacy/admin/users/${text(formData, "userId")}`, {
-      method: "PATCH",
-      body: { role: text(formData, "role"), status: text(formData, "status"), pharmacyId: nullable(formData, "pharmacyId") },
-    });
-    refresh();
-    return { ok: true, message: `${user.email} updated.` };
-  } catch (error) {
-    return failure(error);
-  }
-}
-
 export async function createPharmacyAction(_previous, formData) {
   try {
     const { pharmacy } = await pharmacyApi("/pharmacy/admin/pharmacies", {

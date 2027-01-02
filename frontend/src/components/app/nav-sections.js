@@ -33,7 +33,6 @@ import {
   Truck,
   Undo2,
   UserCog,
-  Users,
   Warehouse,
 } from "lucide-react";
 import { visibleNav } from "@/lib/navigation";
@@ -65,7 +64,6 @@ export const NAV_SECTIONS = [
         href: "/dashboard/admin/organizations",
         icon: Building2,
       },
-      { label: "Users", href: "/dashboard/admin/users", icon: Users },
       { label: "Audit log", href: "/dashboard/admin/audit", icon: History },
       { label: "Platform totals", href: "/dashboard/platform", icon: BarChart3 },
       { label: "Platform settings", href: "/dashboard/platform/settings", icon: Settings },
@@ -141,9 +139,9 @@ export const NAV_SECTIONS = [
     id: "admin",
     title: "Settings",
     items: [
+      { label: "Staff", href: "/dashboard/organization/members", icon: UserCog },
       { label: "Warehouse setup", href: "/dashboard/warehouse/settings", icon: Building2 },
       { label: "Carton profiles", href: "/dashboard/warehouse/carton-profiles", icon: Package },
-      { label: "Staff", href: "/dashboard/warehouse/staff", icon: UserCog },
       { label: "Pharmacy settings", href: "/dashboard/pharmacy/settings", icon: Settings },
     ],
   },

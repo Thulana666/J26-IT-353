@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { IconButton } from "@/components/icon-button";
 import { PharmacySwitcher } from "@/components/pharmacy/pharmacy-switcher";
 import { ToneBadge } from "@/components/pharmacy/badges";
-import { ROLES } from "@/lib/pharmacy/format";
+import { roleLabel } from "@/lib/access";
 
 // Bar above every pharmacy page: the pharmacy being worked in (a switcher for
 // admins) and product search. Alert and to-receive counts are in the top
@@ -18,9 +18,8 @@ export function PharmacyToolbar({ context }) {
       <div className="rounded-lg border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-foreground">
         {user.role === "warehouse_staff"
           ? "Warehouse dispatch, discrepancy resolution and return reception are handled in the warehouse application."
-          : `Your role (${ROLES[user.role] ?? user.role}) has no access to the pharmacy module.`}{" "}
-        Pharmacy pages need the pharmacy staff role{user.role === "pharmacy_staff" ? " and an assigned pharmacy" : ""}; an admin can set this
-        in Pharmacy → Settings.
+          : "Your role has no access to the pharmacy module."}{" "}
+        Pharmacy pages are for the staff of a pharmacy; its admin adds people on the Staff page.
       </div>
     );
   }
@@ -34,7 +33,7 @@ export function PharmacyToolbar({ context }) {
           current && <span className="truncate text-sm font-medium">{current.name}</span>
         )}
         {current?.code?.startsWith("SAMPLE") && <ToneBadge tone="data">Sample pharmacy</ToneBadge>}
-        <ToneBadge tone="gray">{ROLES[user.role] ?? user.role}</ToneBadge>
+        <ToneBadge tone="gray">{roleLabel(user.orgRole ?? user.role)}</ToneBadge>
       </div>
 
       <div className="flex items-center gap-2">

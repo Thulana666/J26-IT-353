@@ -15,7 +15,7 @@
 // GET   /:id/risk       the newest risk prediction, or null when there is none yet
 //
 // Who sees which shipment: see ../access.js.
-// Trip workflow (warehouse manager): ready_for_dispatch -> allocated -> in_transit -> delivered
+// Trip workflow (warehouse admin): ready_for_dispatch -> allocated -> in_transit -> delivered
 // POST  /:id/allocate   { driverId, truckId, deviceId? } assign (or change, before the start) driver, truck
 //                       and sensor device (default: the truck's installed device)
 // POST  /:id/start      start the trip: readings are accepted from now; driver on trip, truck in use

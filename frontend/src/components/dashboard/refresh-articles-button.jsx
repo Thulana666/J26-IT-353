@@ -62,7 +62,7 @@ export function RefreshArticlesButton({ canRefresh }) {
         </form>
       </div>
 
-      {!canRefresh && <p className="text-xs text-muted-foreground">Only admins can collect or analyse articles.</p>}
+      {!canRefresh && <p className="text-xs text-muted-foreground">Only the platform admin can collect or analyse articles.</p>}
 
       {showResult && (
         <div className="max-w-sm text-xs sm:text-right" role="status">

@@ -1,7 +1,7 @@
 // Component 3: Intelligent Warehouse FEFO & QR Management.
 //
 //   /api/medicines           shared medicine master data (read: any approved
-//                            account, write: warehouse managers, Main Admin)
+//                            account, write: warehouse admins, platform admin)
 //   /api/warehouse/...       warehouses, storage, batches, inventory, FEFO, QR,
 //                            movements, spatial allocation, state, pharmacy
 //                            order fulfilment, discrepancy reports, returns,
@@ -39,10 +39,6 @@ warehouseRouter.use("/discrepancies", require("./routes/discrepancies"));
 warehouseRouter.use("/returns", require("./routes/returns"));
 warehouseRouter.use("/integrations", require("./routes/integrations"));
 warehouseRouter.use("/scans", require("./routes/scans"));
-// Legacy account list (profiles.role): Main Admin only, so no longer reachable
-// here. Organization members are managed by organization managers and the
-// Main Admin console.
-warehouseRouter.use("/staff", require("./routes/staff"));
 warehouseRouter.use(notFound);
 warehouseRouter.use(errorHandler);
 

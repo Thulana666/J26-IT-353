@@ -46,7 +46,7 @@ export const requireSignedIn = cache(async () => {
 });
 
 // Platform console pages: the signed-in user must hold this platform role
-// (main_admin, the platform owner). Others go back to their dashboard. Row level
+// (main_admin, the platform admin). Others go back to their dashboard. Row level
 // security and the database functions check the role again.
 export async function requirePlatformRole(platformRole) {
   const result = await requireUser();

@@ -48,7 +48,7 @@ export default async function CartonProfilesPage({ searchParams }) {
             <CardHeader>
               <CardTitle>Profiles</CardTitle>
               <CardDescription>
-                Reusable carton sizes. {isAdmin ? "Select a row to edit it." : "A warehouse manager can change them."}
+                Reusable carton sizes. {isAdmin ? "Select a row to edit it." : "A warehouse admin can change them."}
               </CardDescription>
             </CardHeader>
             <CardContent>

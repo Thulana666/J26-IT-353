@@ -1,6 +1,6 @@
 import { pharmacyApi } from "@/lib/pharmacy/api";
 import { getPharmacyContext, safe } from "@/lib/pharmacy/page-data";
-import { ROLES, SAFETY_METHODS, formatMoney, productLabel, unitLabel } from "@/lib/pharmacy/format";
+import { SAFETY_METHODS, formatMoney, productLabel, unitLabel } from "@/lib/pharmacy/format";
 import {
   addBarcodeAction,
   createPharmacyAction,
@@ -9,7 +9,6 @@ import {
   updateDefaultsAction,
   updateProductAction,
   updateProfileAction,
-  updateUserAction,
 } from "@/app/dashboard/pharmacy/actions";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ToneBadge } from "@/components/pharmacy/badges";
@@ -26,13 +25,7 @@ const grid = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
 export default async function SettingsPage() {
   const [[context], [data, error]] = await Promise.all([getPharmacyContext(), safe(pharmacyApi("/pharmacy/settings"))]);
   const isAdmin = context?.user?.isAdmin;
-  const [[users], [pharmacies], [products]] = isAdmin
-    ? await Promise.all([
-        safe(pharmacyApi("/pharmacy/admin/users")),
-        safe(pharmacyApi("/pharmacy/admin/pharmacies")),
-        safe(pharmacyApi("/pharmacy/admin/products")),
-      ])
-    : [[null], [null], [null]];
+  const [products] = isAdmin ? await safe(pharmacyApi("/pharmacy/admin/products")) : [null];
 
   if (error) {
     return (
@@ -54,7 +47,6 @@ export default async function SettingsPage() {
           <TabsList variant="line">
             <TabsTrigger value="pharmacy">Pharmacy</TabsTrigger>
             <TabsTrigger value="reorder">Reorder rules</TabsTrigger>
-            {isAdmin && <TabsTrigger value="users">Users and access</TabsTrigger>}
             {isAdmin && <TabsTrigger value="catalogue">Pharmacies and products</TabsTrigger>}
           </TabsList>
         </div>
@@ -92,7 +84,7 @@ export default async function SettingsPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Pharmacy profile</CardTitle>
-                <CardDescription>{data.canEditProfile ? "Admins only." : "Only admins can change the profile, tax and discount limits."}</CardDescription>
+                <CardDescription>{data.canEditProfile ? "Pharmacy admins only." : "Only a pharmacy admin can change the profile, tax and discount limits."}</CardDescription>
               </CardHeader>
               <CardContent>
                 <ActionForm action={updateProfileAction} submitLabel="Save profile" resetOnSuccess={false}>
@@ -200,66 +192,6 @@ export default async function SettingsPage() {
 
         {isAdmin && (
           <>
-            <TabsContent value="users">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Users and access</CardTitle>
-                  <CardDescription>
-                    Pharmacy staff see only their pharmacy; warehouse staff handle orders, discrepancies and returns of all pharmacies; “user” has no pharmacy
-                    access. The database enforces the same rules (row level security).
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="px-0">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="pl-4">User</TableHead>
-                        <TableHead className="pr-4">Role, pharmacy and status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(users?.users ?? []).map((u) => (
-                        <TableRow key={u.id} className="align-top">
-                          <TableCell className="pl-4">
-                            <div className="font-medium">{u.fullName || u.email}</div>
-                            <div className="text-xs text-muted-foreground">{u.email}</div>
-                            {u.id === context.user.id && <ToneBadge tone="blue">You</ToneBadge>}
-                          </TableCell>
-                          <TableCell className="pr-4">
-                            <ActionForm action={updateUserAction} submitLabel="Save" size="sm" resetOnSuccess={false} className="gap-2">
-                              <input type="hidden" name="userId" value={u.id} />
-                              <div className="grid gap-2 sm:grid-cols-3">
-                                <SelectField id={`role-${u.id}`} name="role" label="Role" defaultValue={u.role} options={Object.entries(ROLES).map(([value, label]) => ({ value, label }))} />
-                                <SelectField
-                                  id={`ph-${u.id}`}
-                                  name="pharmacyId"
-                                  label="Pharmacy"
-                                  defaultValue={u.pharmacyId ?? ""}
-                                  placeholder="None"
-                                  options={(pharmacies?.pharmacies ?? []).map((ph) => ({ value: ph.id, label: ph.name }))}
-                                />
-                                <SelectField
-                                  id={`st-${u.id}`}
-                                  name="status"
-                                  label="Status"
-                                  defaultValue={u.status}
-                                  options={[
-                                    { value: "active", label: "Active" },
-                                    { value: "inactive", label: "Inactive" },
-                                  ]}
-                                />
-                              </div>
-                            </ActionForm>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-
-            </TabsContent>
-
             <TabsContent value="catalogue">
               <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                 <Card>

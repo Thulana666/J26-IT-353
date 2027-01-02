@@ -93,11 +93,6 @@ async function reset(shipmentId) {
     throw new Error("The test trip is live with a driver/truck: mark it delivered first (Cold Chain), then --reset.");
   }
   if (trip) must(await supabase.from("cold_chain_shipments").delete().eq("shipment_id", shipmentId).eq("is_test", true));
-  // TEST-E2E drivers' portal accounts become plain users again.
-  const linked = must(await supabase.from("cold_chain_drivers").select("profile_id").like("licence_number", "TEST-E2E-%").not("profile_id", "is", null));
-  for (const { profile_id: profileId } of linked) {
-    must(await supabase.from("profiles").update({ role: "user" }).eq("id", profileId).eq("role", "driver"));
-  }
   for (const [table, column, pattern] of [
     ["cold_chain_trucks", "registration_number", "TEST-E2E-%"],
     ["cold_chain_drivers", "licence_number", "TEST-E2E-%"],
@@ -188,8 +183,7 @@ async function main() {
         const linked = await api(`/drivers/${driverId}/account`, { method: "POST", body: { email } });
         assert.equal(linked.status, 200, JSON.stringify(linked.body));
         assert.equal(linked.body.driver.account.email.toLowerCase(), email.toLowerCase());
-        const profile = must(await supabase.from("profiles").select("id, role").ilike("email", email).single());
-        assert.equal(profile.role, "driver");
+        const profile = must(await supabase.from("profiles").select("id").ilike("email", email).single());
         accounts[key] = profile.id;
       }
     });
@@ -417,9 +411,6 @@ async function main() {
     } else {
       must(await supabase.from("cold_chain_shipments").delete().eq("shipment_id", shipment.id).eq("is_test", true));
       if (ids.truck) must(await supabase.from("cold_chain_trucks").delete().eq("id", ids.truck));
-      for (const profileId of [accounts.a, accounts.b].filter(Boolean)) {
-        must(await supabase.from("profiles").update({ role: "user" }).eq("id", profileId).eq("role", "driver"));
-      }
       for (const driverId of [ids.driver, ids.driverB].filter(Boolean)) must(await supabase.from("cold_chain_drivers").delete().eq("id", driverId));
       if (ids.device) must(await supabase.from("cold_chain_devices").delete().eq("id", ids.device));
       const entityIds = [shipment.id, ids.driver, ids.driverB, ids.truck, ids.device].filter(Boolean);

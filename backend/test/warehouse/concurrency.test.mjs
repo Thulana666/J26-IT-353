@@ -185,4 +185,40 @@ describe("concurrent warehouse operations on a real PostgreSQL server", { skip: 
     assert.equal(fulfilled(results).length, 1);
     assert.equal((await one("select stock_fits from warehouse_location_fit($1)", [shelf])).stock_fits, true);
   });
+
+  test("two admins removing each other at the same moment leave one admin", async () => {
+    const users = [];
+    const org = (await one("insert into organizations (name, type, status, approved_at) values ('Race pharmacy', 'pharmacy', 'active', now()) returning id")).id;
+    for (const n of [1, 2]) {
+      const id = (await one("insert into auth.users (email) values ($1) returning id", [`race${n}@test.local`])).id;
+      const membership = (await one("insert into organization_memberships (user_id, organization_id, role) values ($1, $2, 'pharmacy_manager') returning id", [id, org])).id;
+      users.push({ id, membership });
+    }
+    const clients = await Promise.all(users.map(() => pool.connect()));
+    try {
+      // Both transactions are open, and allowed, before either one commits.
+      for (const [k, client] of clients.entries()) {
+        await client.query("begin");
+        await client.query("select set_config('request.jwt.claim.sub', $1, true)", [users[k].id]);
+        await client.query("select public.managed_organization()");
+      }
+      const results = await settled(
+        clients.map(async (client, k) => {
+          try {
+            await client.query("select public.org_remove_member($1)", [users[1 - k].membership]);
+            await client.query("commit");
+          } catch (error) {
+            await client.query("rollback");
+            throw error;
+          }
+        })
+      );
+      assert.equal(fulfilled(results).length, 1);
+      assert.match(rejected(results)[0].message, /at least one admin|Only an organization admin/);
+    } finally {
+      for (const client of clients) client.release();
+    }
+    const { c } = await one("select count(*)::int c from organization_memberships where organization_id = $1 and status = 'active'", [org]);
+    assert.equal(c, 1);
+  });
 });

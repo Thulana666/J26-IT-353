@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClockIcon, HistoryIcon, PillBottleIcon, UsersIcon, WarehouseIcon } from "lucide-react";
+import { ClockIcon, HistoryIcon, PillBottleIcon, WarehouseIcon } from "lucide-react";
 import { setOrganizationStatusAction } from "@/app/dashboard/admin/actions";
 import { MappedStatus } from "@/components/admin/status";
 import { EmptyState, ErrorState } from "@/components/app/states";
@@ -28,7 +28,7 @@ function Detail({ label, children }) {
   );
 }
 
-// Main Admin home: organizations waiting for approval, with approve and
+// Platform admin home: organizations waiting for approval, with approve and
 // reject (reason required), and platform totals.
 export default async function RegistrationsPage() {
   await requirePlatformRole("main_admin");
@@ -70,7 +70,6 @@ export default async function RegistrationsPage() {
           />
           {typeCard("pharmacy", "Active pharmacies", PillBottleIcon)}
           {typeCard("warehouse", "Active warehouses", WarehouseIcon)}
-          <StatCard label="Accounts" value={overview.accounts.total} icon={UsersIcon} href="/dashboard/admin/users" hint={`${overview.accounts.withoutOrganization} not in an organization`} />
           <StatCard label="Audit events, last 7 days" value={overview.auditEvents7Days} icon={HistoryIcon} href="/dashboard/admin/audit" />
         </section>
       )}

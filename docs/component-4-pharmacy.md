@@ -54,9 +54,10 @@ validation is Zod in the backend and the database functions check again.
 
 ## Roles
 
-`profiles.role` values `pharmacy_staff` and `warehouse_staff` (plus the
-existing `admin` / `user`); `profiles.pharmacy_id` links pharmacy staff to
-their pharmacy. Admins assign both in **Pharmacy → Settings → Users and access**.
+Roles come from the organization membership
+([multi-tenant/role-model.md](multi-tenant/role-model.md)). The pharmacy admin
+manages staff on the Staff page. The table below is the original single-tenant
+design; its "admin" no longer exists.
 
 | Role | Pharmacy app | Shared data |
 |---|---|---|
@@ -283,7 +284,7 @@ and is idempotent: confirming an already received return changes nothing
 | `GET /api/pharmacy/recommendations` · `POST /:id/reject` | pharmacy | Q* list / reject |
 | `GET /api/pharmacy/alerts` · `POST /refresh` · `POST /:id/acknowledge|resolve` | pharmacy | alerts |
 | `GET /api/pharmacy/settings` · `PATCH /defaults|profile` · `PUT|DELETE /reorder/:id` | pharmacy (profile: admin) | settings |
-| `/api/pharmacy/admin/users|pharmacies|products|barcodes` | admin | access and catalogue |
+| `/api/pharmacy/admin/pharmacies|products|barcodes` | platform admin | catalogue |
 
 ## Warehouse integration contract
 
@@ -313,7 +314,7 @@ warehouse has resolved the report; the warehouse only resolves it.
    `20261020000000_pharmacy_linear_regression_model.sql`.
 2. Optional sample data: `supabase/seed/sample_warehouse.sql`, then
    `supabase/seed/sample_pharmacy.sql` (cleanup SQL at the bottom).
-3. Assign roles in Settings → Users and access (or SQL on `profiles`).
+3. The pharmacy admin adds staff on the Staff page.
 4. Backend: `cd backend && npm install && npm run dev` (see `backend/.env.example`).
    AI service (demand model training): `cd ai-service`, install
    `requirements.txt` into its virtual environment, `uvicorn main:app --port 8000`

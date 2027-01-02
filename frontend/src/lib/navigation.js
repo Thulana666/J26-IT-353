@@ -1,18 +1,18 @@
 // Roles are those derived from the organization membership (lib/access.js).
-const PHARMACY_ROLES = ["pharmacy_staff"];
+const PHARMACY_ROLES = ["pharmacy_manager", "pharmacy_staff"];
 // Cold-chain shipments are warehouse -> pharmacy deliveries run by the
 // warehouse itself: both see them. Warehouse staff start monitoring at
-// dispatch; the warehouse's managers run the drivers, trucks, sensor devices
+// dispatch; the warehouse's admins run the drivers, trucks, sensor devices
 // and trips. Drivers use the Driver Portal, not the dashboard.
-const COLD_CHAIN_ROLES = ["warehouse_manager", "warehouse_staff", "pharmacy_staff"];
+const COLD_CHAIN_ROLES = ["warehouse_manager", "warehouse_staff", ...PHARMACY_ROLES];
 const COLD_CHAIN_START_ROLES = ["warehouse_manager", "warehouse_staff"];
 const COLD_CHAIN_MANAGER_ROLES = ["warehouse_manager"];
 const WAREHOUSE_ROLES = ["warehouse_manager", "warehouse_staff"];
-// The legacy staff page (profiles.role) is superseded by organization members.
-const NOBODY = [];
-// Platform console: the Main Admin (platform owner) reviews registrations,
-// manages organizations and accounts, and sees platform totals and settings.
-// No pharmacy or warehouse records.
+// Organization admins manage their own organization's staff.
+const ORGANIZATION_ADMIN_ROLES = ["pharmacy_manager", "warehouse_manager"];
+// Platform console: the platform admin reviews registrations, manages
+// organizations, and sees platform totals and settings. No staff, and no
+// pharmacy or warehouse records.
 const MAIN_ADMIN = ["main_admin"];
 
 // Sidebar navigation for the whole dashboard. Each system module is a
@@ -27,7 +27,7 @@ export const dashboardNav = [
     title: "Platform administration",
     href: "/dashboard/admin",
     icon: "shield-check",
-    description: "Registration review, organizations, accounts and the audit log.",
+    description: "Registration review, organizations and the audit log.",
     items: [
       {
         title: "Registrations",
@@ -41,21 +41,14 @@ export const dashboardNav = [
         href: "/dashboard/admin/organizations",
         icon: "pharmacy",
         roles: MAIN_ADMIN,
-        description: "Every pharmacy and warehouse: status, members and history.",
-      },
-      {
-        title: "Users",
-        href: "/dashboard/admin/users",
-        icon: "users",
-        roles: MAIN_ADMIN,
-        description: "Every account, its organization and role, and its status.",
+        description: "Every pharmacy and warehouse: details, status and history.",
       },
       {
         title: "Audit log",
         href: "/dashboard/admin/audit",
         icon: "history",
         roles: MAIN_ADMIN,
-        description: "Registrations, approvals, account and setting changes.",
+        description: "Registrations, approvals, status and setting changes.",
       },
     ],
   },
@@ -237,7 +230,7 @@ export const dashboardNav = [
         title: "Configuration",
         href: "/dashboard/warehouse/settings",
         icon: "settings",
-        // Editing is for the warehouse's managers; the page says so to staff.
+        // Editing is for the warehouse's admins; the page says so to staff.
         roles: WAREHOUSE_ROLES,
         description: "Warehouses, zones, racks, storage locations and medicines.",
       },
@@ -245,16 +238,9 @@ export const dashboardNav = [
         title: "Carton Dimension Profiles",
         href: "/dashboard/warehouse/carton-profiles",
         icon: "settings",
-        // Editing is for the warehouse's managers, as above.
+        // Editing is for the warehouse's admins, as above.
         roles: WAREHOUSE_ROLES,
         description: "Shipping carton sizes and the carton of each medicine, used to check what fits on a shelf.",
-      },
-      {
-        title: "Staff",
-        href: "/dashboard/warehouse/staff",
-        icon: "users",
-        roles: NOBODY,
-        description: "Staff accounts, roles and access.",
       },
     ],
   },
@@ -334,7 +320,22 @@ export const dashboardNav = [
         href: "/dashboard/pharmacy/settings",
         icon: "settings",
         roles: PHARMACY_ROLES,
-        description: "Pharmacy profile, reorder thresholds, lead times and user access.",
+        description: "Pharmacy profile, reorder thresholds, and lead times.",
+      },
+    ],
+  },
+  {
+    title: "Staff",
+    href: "/dashboard/organization/members",
+    icon: "users",
+    description: "Your organization's staff: add people, change roles, suspend or remove them.",
+    items: [
+      {
+        title: "Staff",
+        href: "/dashboard/organization/members",
+        icon: "users",
+        roles: ORGANIZATION_ADMIN_ROLES,
+        description: "Your organization's staff: add people, change roles, suspend or remove them.",
       },
     ],
   },

@@ -7,7 +7,8 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { PagePagination } from "@/components/dashboard/page-pagination";
 import { SelectField, TextField } from "@/components/warehouse/fields";
 import { Card, CardContent } from "@/components/ui/card";
-import { PLATFORM_ROLES, actorNames, auditActionLabel, auditSummary, formatDateTime } from "@/lib/admin";
+import { roleLabel } from "@/lib/access";
+import { actorNames, auditActionLabel, auditSummary, formatDateTime } from "@/lib/admin";
 import { requirePlatformRole } from "@/lib/auth";
 import { getNavItem } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -32,7 +33,8 @@ const COLUMNS = [
   { key: "summary", header: "Details" },
 ];
 
-// The audit log across the platform, newest first, for the Main Admin.
+// The platform's audit log, newest first, for the platform admin. Staff
+// changes stay in the organization's own log.
 export default async function AuditPage({ searchParams }) {
   await requirePlatformRole("main_admin");
   const page = getNavItem("/dashboard/admin/audit");
@@ -48,6 +50,7 @@ export default async function AuditPage({ searchParams }) {
     .select("id, created_at, actor_id, actor_role, module, action, entity_type, entity_id, organization_id, inspection_session_id, details", {
       count: "exact",
     })
+    .neq("entity_type", "organization_membership")
     .order("created_at", { ascending: false })
     .range((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE - 1);
   if (moduleFilter) query = query.eq("module", moduleFilter);
@@ -60,7 +63,7 @@ export default async function AuditPage({ searchParams }) {
   ]);
   const orgName = new Map((organizations ?? []).map((o) => [o.id, o.name]));
   const names = await actorNames(supabase, (entries ?? []).map((e) => e.actor_id));
-  const actorLabel = (e) => names.get(e.actor_id) ?? (e.actor_id ? "Unknown account" : "System");
+  const actorLabel = (e) => names.get(e.actor_id) ?? (e.actor_id ? "Organization account" : "System");
 
   const rows = (entries ?? []).map((e) => ({
     id: e.id,
@@ -75,7 +78,7 @@ export default async function AuditPage({ searchParams }) {
       actor: (
         <>
           <div>{actorLabel(e)}</div>
-          {e.actor_role && <div className="text-xs text-muted-foreground">{PLATFORM_ROLES[e.actor_role] ?? e.actor_role}</div>}
+          {e.actor_role && <div className="text-xs text-muted-foreground">{roleLabel(e.actor_role)}</div>}
         </>
       ),
       organization: e.organization_id ? (
@@ -97,7 +100,7 @@ export default async function AuditPage({ searchParams }) {
               ["Action", e.action],
               ["Module", e.module],
               ["By", actorLabel(e)],
-              ["Role", e.actor_role ? PLATFORM_ROLES[e.actor_role] ?? e.actor_role : undefined],
+              ["Role", e.actor_role ? roleLabel(e.actor_role) : undefined],
               ["Organization", e.organization_id ? orgName.get(e.organization_id) ?? e.organization_id : "Platform"],
               ["Record", `${e.entity_type}${e.entity_id ? ` ${e.entity_id}` : ""}`],
               ["During inspection (removed feature)", e.inspection_session_id ? "Yes" : undefined],

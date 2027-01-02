@@ -22,11 +22,10 @@ const COLUMNS = [
   { key: "name", header: "Organization", sortable: true },
   { key: "type", header: "Type", sortable: true },
   { key: "status", header: "Status", sortable: true },
-  { key: "members", header: "Active members", sortable: true, align: "right" },
   { key: "registered", header: "Registered", sortable: true },
 ];
 
-// Every organization on the platform, for the Main Admin.
+// Every organization on the platform, for the platform admin.
 export default async function OrganizationsPage({ searchParams }) {
   await requirePlatformRole("main_admin");
   const page = getNavItem("/dashboard/admin/organizations");
@@ -37,18 +36,17 @@ export default async function OrganizationsPage({ searchParams }) {
   const supabase = await createClient();
   let query = supabase
     .from("organizations")
-    .select("id, name, type, status, is_test, contact_person, email, created_at, members:organization_memberships(status)")
+    .select("id, name, type, status, is_test, contact_person, email, created_at")
     .order("name");
   if (type) query = query.eq("type", type);
   if (status) query = query.eq("status", status);
   const { data: organizations, error } = await query;
 
   const rows = (organizations ?? []).map((org) => {
-    const members = org.members.filter((m) => m.status === "active").length;
     return {
       id: org.id,
       search: `${org.name} ${org.contact_person ?? ""} ${org.email ?? ""}`,
-      sort: { name: org.name.toLowerCase(), type: org.type, status: org.status, members, registered: org.created_at },
+      sort: { name: org.name.toLowerCase(), type: org.type, status: org.status, registered: org.created_at },
       cells: {
         name: (
           <Link href={`/dashboard/admin/organizations/${org.id}`} className="font-medium underline-offset-4 hover:underline">
@@ -57,7 +55,6 @@ export default async function OrganizationsPage({ searchParams }) {
         ),
         type: org.is_test ? `${organizationTypeLabel(org.type)} (your test organization)` : organizationTypeLabel(org.type),
         status: <MappedStatus map={ORGANIZATION_STATUS} status={org.status} />,
-        members,
         registered: formatDate(org.created_at),
       },
       actions: [{ label: "Open", href: `/dashboard/admin/organizations/${org.id}` }],
