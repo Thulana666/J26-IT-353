@@ -67,9 +67,9 @@ export function NewsFilters({ filters, values }) {
                 update({ q: query.trim() });
               }
             }}
-            placeholder="Search headlines and article text…"
+            placeholder="Search news"
             aria-label="Search news"
-            className="h-9 pl-8"
+            className="h-9 pl-8 text-base md:text-sm"
           />
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
